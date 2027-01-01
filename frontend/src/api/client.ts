@@ -1,0 +1,123 @@
+import type {
+  ApiErrorPayload,
+  AuthSession,
+  ProductDetailView,
+  SaleEvent,
+  SaleHint,
+  SiteInfo,
+  TargetMode,
+  TrackedItem,
+  TrackedItemView,
+} from "../types/api";
+
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
+
+export class ApiClientError extends Error {
+  payload: ApiErrorPayload;
+  status: number;
+
+  constructor(status: number, payload: ApiErrorPayload) {
+    super(payload.message);
+    this.status = status;
+    this.payload = payload;
+  }
+}
+
+async function request<T>(
+  path: string,
+  options: RequestInit = {},
+  token?: string | null
+): Promise<T> {
+  const headers = new Headers(options.headers);
+  if (options.body && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+
+  const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  if (res.status === 204) {
+    return undefined as T;
+  }
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    const errPayload: ApiErrorPayload = data?.error ?? {
+      code: "internal_error",
+      message: `HTTP ${res.status}`,
+    };
+    throw new ApiClientError(res.status, errPayload);
+  }
+  return data as T;
+}
+
+export const api = {
+  getSites: () => request<SiteInfo[]>("/api/sites"),
+  inspectProduct: (url: string) =>
+    request<ProductDetailView>("/api/products/inspect", {
+      method: "POST",
+      body: JSON.stringify({ url }),
+    }),
+  getProduct: (id: string) => request<ProductDetailView>(`/api/products/${id}`),
+  getSalesCalendar: (site?: string) => {
+    const q = site ? `?site=${encodeURIComponent(site)}` : "";
+    return request<{ upcoming: SaleHint[]; all: SaleEvent[] }>(
+      `/api/sales/upcoming${q}`
+    );
+  },
+  requestOtp: (email: string) =>
+    request<{ sent: boolean; dev_otp: string | null }>("/api/auth/request-otp", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    }),
+  verifyOtp: (email: string, code: string) =>
+    request<AuthSession>("/api/auth/verify-otp", {
+      method: "POST",
+      body: JSON.stringify({ email, code }),
+    }),
+  me: (token: string) =>
+    request<{ id: string; email: string }>("/api/auth/me", {}, token),
+  logout: (token: string) =>
+    request<void>("/api/auth/logout", { method: "POST" }, token),
+  listTracks: (token: string) =>
+    request<TrackedItemView[]>("/api/tracks", {}, token),
+  createTrack: (
+    token: string,
+    payload: {
+      product_id: string;
+      target_mode: TargetMode;
+      target_price_paise: number | null;
+    }
+  ) =>
+    request<TrackedItem>(
+      "/api/tracks",
+      { method: "POST", body: JSON.stringify(payload) },
+      token
+    ),
+  updateTrack: (
+    token: string,
+    id: string,
+    payload: {
+      target_mode?: TargetMode;
+      target_price_paise?: number | null;
+      paused?: boolean;
+    }
+  ) =>
+    request<TrackedItem>(
+      `/api/tracks/${id}`,
+      { method: "PATCH", body: JSON.stringify(payload) },
+      token
+    ),
+  deleteTrack: (token: string, id: string) =>
+    request<void>(`/api/tracks/${id}`, { method: "DELETE" }, token),
+};
+
+export function formatInr(paise: number | null | undefined): string {
+  if (paise == null) return "—";
+  const rupees = paise / 100;
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: rupees % 1 === 0 ? 0 : 2,
+  }).format(rupees);
+}
