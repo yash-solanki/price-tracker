@@ -1,0 +1,93 @@
+[
+  {
+    "id": "republic-day-sale",
+    "name_en": "Republic Day Mega Sale",
+    "name_hi": "गणतंत्र दिवस महा सेल",
+    "sites": ["*"],
+    "start_month": 1,
+    "start_day": 13,
+    "end_month": 1,
+    "end_day": 21,
+    "year_override": null,
+    "notes_en": "Major discounts on electronics, appliances, fashion & supplements across Amazon, Flipkart & Croma.",
+    "notes_hi": "Amazon, Flipkart और Croma पर इलेक्ट्रॉनिक्स, अप्लायंसेस, फैशन और सप्लीमेंट्स पर बड़ी छूट।"
+  },
+  {
+    "id": "holi-spring-sale",
+    "name_en": "Holi & Spring Savings Sale",
+    "name_hi": "होली और स्प्रिंग सेल",
+    "sites": ["flipkart", "healthkart", "nutrabay"],
+    "start_month": 3,
+    "start_day": 1,
+    "end_month": 3,
+    "end_day": 10,
+    "year_override": null,
+    "notes_en": "Seasonal offers on fitness nutrition, apparel, and lifestyle products.",
+    "notes_hi": "फिटनेस न्यूट्रिशन, कपड़ों और लाइफस्टाइल उत्पादों पर मौसमी ऑफर।"
+  },
+  {
+    "id": "summer-prime-sale",
+    "name_en": "Summer & Prime Day Sale",
+    "name_hi": "समर और प्राइम डे सेल",
+    "sites": ["amazon_in", "flipkart", "croma"],
+    "start_month": 7,
+    "start_day": 12,
+    "end_month": 7,
+    "end_day": 18,
+    "year_override": null,
+    "notes_en": "Mid-year price drops on smartphones, laptops, home appliances, and accessories.",
+    "notes_hi": "मिड-ईयर सेल में स्मार्टफोन, लैपटॉप और घरेलू उपकरणों पर कीमतें गिरती हैं।"
+  },
+  {
+    "id": "freedom-sale",
+    "name_en": "Independence Day Freedom Sale",
+    "name_hi": "स्वतंत्रता दिवस फ्रीडम सेल",
+    "sites": ["*"],
+    "start_month": 8,
+    "start_day": 6,
+    "end_month": 8,
+    "end_day": 16,
+    "year_override": null,
+    "notes_en": "Great Freedom Festival / Big Saving Days across major Indian marketplaces.",
+    "notes_hi": "बड़े भारतीय शॉपिंग प्लेटफॉर्म्स पर फ्रीडम फेस्टिवल और बिग सेविंग डेज़।"
+  },
+  {
+    "id": "festive-gif-bbd",
+    "name_en": "Great Indian Festival & Big Billion Days",
+    "name_hi": "ग्रेट इंडियन फेस्टिवल और बिग बिलियन डेज़",
+    "sites": ["*"],
+    "start_month": 9,
+    "start_day": 25,
+    "end_month": 10,
+    "end_day": 12,
+    "year_override": null,
+    "notes_en": "India's biggest annual sale window with lowest prices of the year across categories.",
+    "notes_hi": "साल की सबसे बड़ी सेल — लगभग हर कैटेगरी में साल की सबसे कम कीमतें।"
+  },
+  {
+    "id": "diwali-dhamaka-sale",
+    "name_en": "Diwali Dhanteras Mega Sale",
+    "name_hi": "दिवाली और धनतेरस मेगा सेल",
+    "sites": ["*"],
+    "start_month": 10,
+    "start_day": 20,
+    "end_month": 11,
+    "end_day": 5,
+    "year_override": null,
+    "notes_en": "Festive bank offers and Diwali discounts across electronics, home, fashion & nutrition.",
+    "notes_hi": "त्योहारी बैंक ऑफर और दिवाली छूट — इलेक्ट्रॉनिक्स, होम, फैशन और न्यूट्रिशन पर।"
+  },
+  {
+    "id": "black-friday-yearend",
+    "name_en": "Black Friday & Year-End Sale",
+    "name_hi": "ब्लैक फ्राइडे और ईयर-एंड सेल",
+    "sites": ["*"],
+    "start_month": 11,
+    "start_day": 24,
+    "end_month": 12,
+    "end_day": 2,
+    "year_override": null,
+    "notes_en": "Strong discounts on electronics, winter wear, fitness gear, and auto accessories.",
+    "notes_hi": "इलेक्ट्रॉनिक्स, विंटर वियर, फिटनेस और अन्य सामान पर शानदार छूट।"
+  }
+]
