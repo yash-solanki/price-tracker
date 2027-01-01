@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: price-tracker-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: CHECK_INTERVAL_SECONDS
+        value: "43200"
+      - key: DATABASE_URL
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: FRONTEND_ORIGIN
+        sync: false
+      - key: CRON_SECRET
+        generateValue: true
