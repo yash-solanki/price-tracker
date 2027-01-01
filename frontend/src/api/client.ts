@@ -118,12 +118,12 @@ export interface FormattedInr {
   full: string;
 }
 
-/** Splits ₹ symbol from digits so components can size the rupee sign cleanly on one line. */
+/** Splits ₹ symbol from whole rounded rupees using Indian digit grouping (no decimals). */
 export function splitInr(paise: number | null | undefined): FormattedInr | null {
   if (paise == null) return null;
-  const rupees = paise / 100;
+  const rupees = Math.round(paise / 100);
   const amount = new Intl.NumberFormat("en-IN", {
-    maximumFractionDigits: rupees % 1 === 0 ? 0 : 2,
+    maximumFractionDigits: 0,
   }).format(rupees);
   return { symbol: "₹", amount, full: `₹${amount}` };
 }

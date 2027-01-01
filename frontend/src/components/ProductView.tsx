@@ -114,7 +114,7 @@ export function ProductView({
   };
 
   return (
-    <section className="space-y-5">
+    <section id="product-section" className="scroll-mt-24 space-y-5 pt-1">
       <SaleHintBanner hints={sale_hints} />
 
       <div className="grid gap-5 lg:grid-cols-12">
@@ -346,27 +346,31 @@ export function ProductView({
 
             {mode === "exact_price" ? (
               <div className="mt-4">
-                <div className="relative">
+                <div
+                  className="flex min-h-[50px] items-center gap-1 border px-3.5 transition"
+                  style={{
+                    backgroundColor: "var(--sd-surface-muted)",
+                    borderColor: "var(--sd-border-strong)",
+                    borderRadius: "var(--sd-radius-md)",
+                  }}
+                >
                   <span
-                    className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-base font-bold"
+                    className="font-price select-none text-base font-bold"
                     style={{ color: "var(--sd-text-muted)" }}
                   >
                     ₹
                   </span>
                   <input
                     type="number"
+                    inputMode="numeric"
                     min={1}
                     step="1"
                     value={targetRupees}
                     onChange={(e) => setTargetRupees(e.target.value)}
                     placeholder={t("targetInputPlaceholder")}
-                    className="font-price min-h-[50px] w-full border pr-4 pl-9 text-base font-bold outline-none"
-                    style={{
-                      backgroundColor: "var(--sd-surface-muted)",
-                      borderColor: "var(--sd-border-strong)",
-                      color: "var(--sd-text)",
-                      borderRadius: "var(--sd-radius-md)",
-                    }}
+                    dir="ltr"
+                    className="font-price w-full bg-transparent text-left text-base font-bold outline-none"
+                    style={{ color: "var(--sd-text)" }}
                     required
                   />
                 </div>

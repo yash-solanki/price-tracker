@@ -182,7 +182,7 @@ export function App() {
         onSignOut={handleSignOut}
       />
 
-      <main className="mx-auto w-full max-w-5xl flex-1 space-y-6 px-4 py-6 sm:py-8">
+      <main className="mx-auto w-full max-w-5xl flex-1 space-y-6 px-4 pt-6 pb-10 sm:pt-8 sm:pb-12">
         {activeTab === "track" && (
           <>
             <LinkInspector

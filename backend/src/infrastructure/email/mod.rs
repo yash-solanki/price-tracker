@@ -4,13 +4,8 @@ pub mod resend;
 use crate::domain::ports::PriceAlertEmail;
 
 pub fn format_inr(paise: i64) -> String {
-    let rupees = paise / 100;
-    let rem = (paise % 100).abs();
-    if rem == 0 {
-        format!("₹{rupees}")
-    } else {
-        format!("₹{rupees}.{rem:02}")
-    }
+    let rupees = (paise + 50) / 100;
+    format!("₹{rupees}")
 }
 
 pub fn build_alert_text(alert: &PriceAlertEmail) -> (String, String) {
