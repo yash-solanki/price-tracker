@@ -1,4 +1,4 @@
-# MolWatch — Generic India Price Tracker ($0 Free-Tier Stack)
+# SahiDaam — Generic India Price Tracker ($0 Free-Tier Stack)
 
 Independent price-tracking web app for any online product (electronics, mixers, protein supplements, apparel, car accessories, etc.).
 

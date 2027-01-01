@@ -61,34 +61,64 @@ export function AuthModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-md rounded-3xl border border-stone-200 bg-white p-6 shadow-xl">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-xs"
+      style={{ backgroundColor: "var(--sd-backdrop)" }}
+    >
+      <div
+        className="w-full max-w-md border p-6"
+        style={{
+          backgroundColor: "var(--sd-surface)",
+          borderColor: "var(--sd-border)",
+          borderRadius: "var(--sd-radius-xl)",
+          boxShadow: "var(--sd-shadow-elevated)",
+        }}
+      >
         <div className="flex items-start justify-between">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-50 text-orange-600">
+          <div className="flex items-center gap-3">
+            <span
+              className="flex h-10 w-10 items-center justify-center"
+              style={{
+                backgroundColor: "var(--sd-brand-soft)",
+                color: "var(--sd-brand)",
+                borderRadius: "var(--sd-radius-md)",
+              }}
+            >
               <Mail className="h-5 w-5" />
             </span>
             <div>
-              <h3 className="text-base font-extrabold text-slate-900">
+              <h3
+                className="text-base font-extrabold"
+                style={{ color: "var(--sd-text)" }}
+              >
                 {t("authTitle")}
               </h3>
-              <p className="text-xs text-slate-500">{t("authSub")}</p>
+              <p className="text-xs" style={{ color: "var(--sd-text-muted)" }}>
+                {t("authSub")}
+              </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={t("closeBtn")}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-stone-100 hover:text-slate-700"
+            className="tap-target flex w-12 items-center justify-center"
+            style={{
+              color: "var(--sd-text-muted)",
+              borderRadius: "var(--sd-radius-md)",
+            }}
           >
-            <X className="h-4 w-4" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
         {step === "email" ? (
-          <form onSubmit={handleRequestOtp} className="mt-5 space-y-3">
+          <form onSubmit={handleRequestOtp} className="mt-5 space-y-3.5">
             <div>
-              <label className="text-xs font-semibold text-slate-700">
+              <label
+                className="text-xs font-bold"
+                style={{ color: "var(--sd-text-secondary)" }}
+              >
                 {t("emailLabel")}
               </label>
               <input
@@ -96,28 +126,57 @@ export function AuthModal({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder={t("emailPlaceholder")}
-                className="mt-1 w-full rounded-xl border border-stone-300 bg-stone-50 px-3.5 py-2.5 text-sm outline-none focus:border-orange-500 focus:bg-white"
+                className="mt-1.5 min-h-[48px] w-full border px-3.5 text-sm outline-none"
+                style={{
+                  backgroundColor: "var(--sd-surface-muted)",
+                  borderColor: "var(--sd-border-strong)",
+                  color: "var(--sd-text)",
+                  borderRadius: "var(--sd-radius-md)",
+                }}
                 required
               />
             </div>
-            {error && <p className="text-xs font-semibold text-rose-600">{error}</p>}
+            {error && (
+              <p
+                className="text-xs font-bold"
+                style={{ color: "var(--sd-danger-text)" }}
+              >
+                {error}
+              </p>
+            )}
             <button
               type="submit"
               disabled={loading}
-              className="w-full rounded-xl bg-slate-900 py-2.5 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-60"
+              className="min-h-[48px] w-full text-sm font-extrabold disabled:opacity-60"
+              style={{
+                backgroundColor: "var(--sd-brand)",
+                color: "var(--sd-text-inverse)",
+                borderRadius: "var(--sd-radius-md)",
+              }}
             >
               {loading ? t("sendingOtpBtn") : t("sendOtpBtn")}
             </button>
           </form>
         ) : (
-          <form onSubmit={handleVerifyOtp} className="mt-5 space-y-3">
+          <form onSubmit={handleVerifyOtp} className="mt-5 space-y-3.5">
             {devOtp && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-900">
+              <div
+                className="border p-3 text-xs font-bold"
+                style={{
+                  backgroundColor: "var(--sd-warning-bg)",
+                  borderColor: "var(--sd-warning-border)",
+                  color: "var(--sd-warning-text)",
+                  borderRadius: "var(--sd-radius-md)",
+                }}
+              >
                 {t("devOtpNotice", { code: devOtp })}
               </div>
             )}
             <div>
-              <label className="text-xs font-semibold text-slate-700">
+              <label
+                className="text-xs font-bold"
+                style={{ color: "var(--sd-text-secondary)" }}
+              >
                 {t("otpLabel")}
               </label>
               <input
@@ -127,15 +186,33 @@ export function AuthModal({
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
                 placeholder={t("otpPlaceholder")}
-                className="font-mono-num mt-1 w-full rounded-xl border border-stone-300 bg-stone-50 px-3.5 py-2.5 text-center text-lg font-bold tracking-widest outline-none focus:border-orange-500 focus:bg-white"
+                className="font-price mt-1.5 min-h-[52px] w-full border px-3.5 text-center text-lg font-bold tracking-widest outline-none"
+                style={{
+                  backgroundColor: "var(--sd-surface-muted)",
+                  borderColor: "var(--sd-border-strong)",
+                  color: "var(--sd-text)",
+                  borderRadius: "var(--sd-radius-md)",
+                }}
                 required
               />
             </div>
-            {error && <p className="text-xs font-semibold text-rose-600">{error}</p>}
+            {error && (
+              <p
+                className="text-xs font-bold"
+                style={{ color: "var(--sd-danger-text)" }}
+              >
+                {error}
+              </p>
+            )}
             <button
               type="submit"
               disabled={loading}
-              className="w-full rounded-xl bg-orange-600 py-2.5 text-sm font-bold text-white hover:bg-orange-700 disabled:opacity-60"
+              className="min-h-[48px] w-full text-sm font-extrabold disabled:opacity-60"
+              style={{
+                backgroundColor: "var(--sd-brand)",
+                color: "var(--sd-text-inverse)",
+                borderRadius: "var(--sd-radius-md)",
+              }}
             >
               {loading ? t("verifyingOtpBtn") : t("verifyOtpBtn")}
             </button>
@@ -145,7 +222,8 @@ export function AuthModal({
                 setStep("email");
                 setError(null);
               }}
-              className="w-full text-center text-xs font-semibold text-slate-500 hover:text-slate-800"
+              className="tap-target w-full text-center text-xs font-bold"
+              style={{ color: "var(--sd-text-muted)" }}
             >
               {t("changeEmailBtn")}
             </button>

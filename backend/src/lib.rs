@@ -68,6 +68,9 @@ pub async fn build_app_from_env() -> (Router, Arc<CheckerService>) {
         }
         _ => {
             let mem = Arc::new(InMemoryStore::with_sales(seed_sales));
+            if std::env::var("DEV_SAMPLE_PRODUCT").as_deref() == Ok("1") {
+                seed_dev_sample(&mem).await;
+            }
             (
                 mem.clone(),
                 mem.clone(),
@@ -81,7 +84,7 @@ pub async fn build_app_from_env() -> (Router, Arc<CheckerService>) {
     let email_sender: Arc<dyn EmailSender> = match std::env::var("RESEND_API_KEY") {
         Ok(key) if !key.trim().is_empty() => {
             let from = std::env::var("EMAIL_FROM")
-                .unwrap_or_else(|_| "MolWatch <onboarding@resend.dev>".to_string());
+                .unwrap_or_else(|_| "SahiDaam <onboarding@resend.dev>".to_string());
             Arc::new(ResendEmailSender::new(key, from))
         }
         _ => Arc::new(ConsoleEmailSender),
@@ -164,6 +167,48 @@ pub fn build_app_with_deps(
     (router, checker_service)
 }
 
+async fn seed_dev_sample(store: &InMemoryStore) {
+    let now = chrono::Utc::now();
+    let pid = uuid::Uuid::parse_str("11111111-1111-4111-8111-111111111111").unwrap();
+    let prod = domain::product::Product {
+        id: pid,
+        site: "amazon_in".into(),
+        site_name: "Amazon.in".into(),
+        url: "https://www.amazon.in/dp/B09XS7JWHH".into(),
+        canonical_key: "amazon_in:B09XS7JWHH".into(),
+        title: "Sony WH-1000XM5 Wireless Noise Cancelling Headphones (Black)".into(),
+        quantity: None,
+        image_url: Some("https://m.media-amazon.com/images/I/61O3iMlnJIL._SL1500_.jpg".into()),
+        current_price_paise: Some(2_249_000),
+        currency: "INR".into(),
+        in_stock: true,
+        last_checked_at: Some(now),
+        last_error: None,
+        created_at: now - chrono::Duration::days(90),
+    };
+    let _ = store.upsert_product(prod).await;
+    let points = [
+        (85, 3_099_000),
+        (72, 2_999_000),
+        (60, 3_199_000),
+        (45, 2_949_000),
+        (30, 2_899_000),
+        (18, 2_999_000),
+        (7, 2_849_000),
+        (0, 2_249_000),
+    ];
+    for (days_ago, paise) in points {
+        let _ = store
+            .add_price_point(domain::product::PricePoint {
+                id: uuid::Uuid::new_v4(),
+                product_id: pid,
+                price_paise: paise,
+                recorded_at: now - chrono::Duration::days(days_ago),
+            })
+            .await;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -179,7 +224,9 @@ mod tests {
 
     use crate::domain::error::DomainError;
     use crate::domain::ports::{PriceAlertEmail, SiteParser};
-    use crate::domain::product::{ParseOutcome, PricePoint, ProductSnapshot, SiteInfo};
+    use crate::domain::product::{
+        compute_price_stats, DiscountVerdict, ParseOutcome, PricePoint, ProductSnapshot, SiteInfo,
+    };
     use crate::domain::sale::find_relevant_sales;
     use crate::domain::tracking::{evaluate_target, TargetMode, TrackedItem};
     use crate::infrastructure::parsers::{
@@ -193,6 +240,53 @@ mod tests {
             .unwrap()
             .with_quantity(Some(" 1L ".into()));
         assert_eq!(snap.quantity.as_deref(), Some("1L"));
+    }
+
+    #[test]
+    fn discount_verdict_distinguishes_real_drop_from_presale_inflation() {
+        let now = Utc::now();
+        let pid = Uuid::new_v4();
+        let real_hist = vec![
+            PricePoint {
+                id: Uuid::new_v4(),
+                product_id: pid,
+                price_paise: 200_000,
+                recorded_at: now - ChronoDuration::days(40),
+            },
+            PricePoint {
+                id: Uuid::new_v4(),
+                product_id: pid,
+                price_paise: 200_000,
+                recorded_at: now - ChronoDuration::days(20),
+            },
+        ];
+        let stats_real = compute_price_stats(Some(150_000), &real_hist, now);
+        assert_eq!(
+            stats_real.verdict,
+            DiscountVerdict::RealDiscount {
+                percent_below_avg: 25
+            }
+        );
+
+        let fake_hist = vec![
+            PricePoint {
+                id: Uuid::new_v4(),
+                product_id: pid,
+                price_paise: 200_000,
+                recorded_at: now - ChronoDuration::days(30),
+            },
+            PricePoint {
+                id: Uuid::new_v4(),
+                product_id: pid,
+                price_paise: 260_000,
+                recorded_at: now - ChronoDuration::days(3),
+            },
+        ];
+        let stats_fake = compute_price_stats(Some(235_000), &fake_hist, now);
+        assert!(matches!(
+            stats_fake.verdict,
+            DiscountVerdict::FakeSaleWarning { .. }
+        ));
     }
 
     #[test]

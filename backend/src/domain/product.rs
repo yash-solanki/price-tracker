@@ -98,6 +98,16 @@ pub struct PricePoint {
     pub recorded_at: DateTime<Utc>,
 }
 
+/// Explains whether a listed price is genuinely discounted or inflated before a sale.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum DiscountVerdict {
+    RealDiscount { percent_below_avg: i64 },
+    FakeSaleWarning { percent_above_avg: i64 },
+    FairPrice,
+    BuildingBaseline,
+}
+
 /// Aggregate price statistics shown on the product detail view.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct PriceStats {
@@ -106,29 +116,41 @@ pub struct PriceStats {
     pub highest_all_time_paise: Option<i64>,
     pub lowest_3m_paise: Option<i64>,
     pub lowest_6m_paise: Option<i64>,
+    pub avg_90d_paise: Option<i64>,
+    pub verdict: DiscountVerdict,
 }
 
-/// Computes all-time, 3-month, and 6-month price extrema from history points.
+/// Computes all-time, 3-month, 6-month extrema and a Real/Fake discount verdict.
 pub fn compute_price_stats(
     current_paise: Option<i64>,
     history: &[PricePoint],
     now: DateTime<Utc>,
 ) -> PriceStats {
+    let cutoff_14d = now - Duration::days(14);
     let cutoff_3m = now - Duration::days(90);
     let cutoff_6m = now - Duration::days(180);
 
     let lowest_all = history.iter().map(|p| p.price_paise).min();
     let highest_all = history.iter().map(|p| p.price_paise).max();
-    let lowest_3m = history
+    let points_3m: Vec<&PricePoint> = history
         .iter()
         .filter(|p| p.recorded_at >= cutoff_3m)
-        .map(|p| p.price_paise)
-        .min();
+        .collect();
+    let lowest_3m = points_3m.iter().map(|p| p.price_paise).min();
     let lowest_6m = history
         .iter()
         .filter(|p| p.recorded_at >= cutoff_6m)
         .map(|p| p.price_paise)
         .min();
+
+    let avg_90d_paise = if !points_3m.is_empty() {
+        let sum: i128 = points_3m.iter().map(|p| p.price_paise as i128).sum();
+        Some((sum / points_3m.len() as i128) as i64)
+    } else {
+        None
+    };
+
+    let verdict = evaluate_discount_verdict(current_paise, &points_3m, avg_90d_paise, cutoff_14d);
 
     PriceStats {
         current_paise,
@@ -136,5 +158,46 @@ pub fn compute_price_stats(
         highest_all_time_paise: highest_all,
         lowest_3m_paise: lowest_3m,
         lowest_6m_paise: lowest_6m,
+        avg_90d_paise,
+        verdict,
     }
+}
+
+fn evaluate_discount_verdict(
+    current_paise: Option<i64>,
+    points_3m: &[&PricePoint],
+    avg_90d_paise: Option<i64>,
+    cutoff_14d: DateTime<Utc>,
+) -> DiscountVerdict {
+    let (Some(current), Some(avg)) = (current_paise, avg_90d_paise) else {
+        return DiscountVerdict::BuildingBaseline;
+    };
+    if points_3m.len() < 2 || avg <= 0 {
+        return DiscountVerdict::BuildingBaseline;
+    }
+
+    let pct_below = ((avg - current) * 100) / avg;
+    let max_14d = points_3m
+        .iter()
+        .filter(|p| p.recorded_at >= cutoff_14d)
+        .map(|p| p.price_paise)
+        .max()
+        .unwrap_or(current);
+
+    // Flag pre-sale price inflation when price spiked >=10% recently and still sits near/above 90d avg.
+    let spiked_recently = max_14d >= (avg * 110) / 100;
+    if (spiked_recently && current >= (avg * 98) / 100) || pct_below <= -5 {
+        let pct_above = (((current - avg) * 100) / avg).max(0);
+        return DiscountVerdict::FakeSaleWarning {
+            percent_above_avg: pct_above,
+        };
+    }
+
+    if pct_below >= 5 {
+        return DiscountVerdict::RealDiscount {
+            percent_below_avg: pct_below,
+        };
+    }
+
+    DiscountVerdict::FairPrice
 }

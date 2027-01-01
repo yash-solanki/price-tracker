@@ -1,12 +1,15 @@
-import { ExternalLink, Pause, Play, Sparkles, Trash2 } from "lucide-react";
+import { BookmarkX, ExternalLink, Pause, Play, Sparkles, Trash2 } from "lucide-react";
 import { formatInr } from "../api/client";
 import { useI18n } from "../i18n";
 import type { TrackedItemView } from "../types/api";
+import { PriceTag } from "./PriceTag";
 
 interface TrackedListProps {
   items: TrackedItemView[];
+  loading: boolean;
   isSignedIn: boolean;
   onOpenAuth: () => void;
+  onGoInspect: () => void;
   onSelectProduct: (productId: string) => void;
   onTogglePause: (id: string, paused: boolean) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
@@ -14,8 +17,10 @@ interface TrackedListProps {
 
 export function TrackedList({
   items,
+  loading,
   isSignedIn,
   onOpenAuth,
+  onGoInspect,
   onSelectProduct,
   onTogglePause,
   onDelete,
@@ -24,17 +29,36 @@ export function TrackedList({
 
   if (!isSignedIn) {
     return (
-      <section className="rounded-3xl border border-stone-200 bg-white p-8 text-center shadow-xs">
-        <h2 className="text-lg font-bold text-slate-900">
+      <section
+        className="border p-8 text-center"
+        style={{
+          backgroundColor: "var(--sd-surface)",
+          borderColor: "var(--sd-border)",
+          borderRadius: "var(--sd-radius-xl)",
+          boxShadow: "var(--sd-shadow-card)",
+        }}
+      >
+        <h2
+          className="text-lg font-extrabold"
+          style={{ color: "var(--sd-text)" }}
+        >
           {t("watchlistLoginTitle")}
         </h2>
-        <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">
+        <p
+          className="mx-auto mt-1.5 max-w-md text-sm"
+          style={{ color: "var(--sd-text-muted)" }}
+        >
           {t("watchlistLoginSub")}
         </p>
         <button
           type="button"
           onClick={onOpenAuth}
-          className="mt-5 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-bold text-white hover:bg-slate-800"
+          className="mt-5 min-h-[48px] px-6 text-sm font-extrabold"
+          style={{
+            backgroundColor: "var(--sd-brand)",
+            color: "var(--sd-text-inverse)",
+            borderRadius: "var(--sd-radius-md)",
+          }}
         >
           {t("navSignIn")}
         </button>
@@ -45,18 +69,67 @@ export function TrackedList({
   return (
     <section className="space-y-4">
       <div>
-        <h2 className="text-xl font-extrabold text-slate-900">
+        <h2
+          className="text-xl font-extrabold"
+          style={{ color: "var(--sd-text)" }}
+        >
           {t("watchlistTitle")}
         </h2>
-        <p className="text-sm text-slate-500">{t("watchlistSub")}</p>
+        <p className="text-sm" style={{ color: "var(--sd-text-muted)" }}>
+          {t("watchlistSub")}
+        </p>
       </div>
 
-      {items.length === 0 ? (
-        <div className="rounded-3xl border border-dashed border-stone-300 bg-white p-8 text-center">
-          <div className="text-base font-bold text-slate-800">
+      {loading ? (
+        <div className="space-y-3">
+          <div className="text-xs font-bold" style={{ color: "var(--sd-brand)" }}>
+            {t("watchlistLoading")}
+          </div>
+          {[1, 2].map((i) => (
+            <div
+              key={i}
+              className="sd-skeleton h-24 w-full"
+              style={{ borderRadius: "var(--sd-radius-lg)" }}
+            />
+          ))}
+        </div>
+      ) : items.length === 0 ? (
+        <div
+          className="border border-dashed p-8 text-center"
+          style={{
+            backgroundColor: "var(--sd-surface)",
+            borderColor: "var(--sd-border-strong)",
+            borderRadius: "var(--sd-radius-xl)",
+          }}
+        >
+          <BookmarkX
+            className="mx-auto h-9 w-9"
+            style={{ color: "var(--sd-text-muted)" }}
+          />
+          <div
+            className="mt-3 text-base font-extrabold"
+            style={{ color: "var(--sd-text)" }}
+          >
             {t("watchlistEmptyTitle")}
           </div>
-          <p className="mt-1 text-sm text-slate-500">{t("watchlistEmptySub")}</p>
+          <p
+            className="mx-auto mt-1 max-w-md text-sm"
+            style={{ color: "var(--sd-text-muted)" }}
+          >
+            {t("watchlistEmptySub")}
+          </p>
+          <button
+            type="button"
+            onClick={onGoInspect}
+            className="mt-5 min-h-[48px] px-5 text-sm font-extrabold"
+            style={{
+              backgroundColor: "var(--sd-brand)",
+              color: "var(--sd-text-inverse)",
+              borderRadius: "var(--sd-radius-md)",
+            }}
+          >
+            {t("watchlistGoInspectBtn")}
+          </button>
         </div>
       ) : (
         <div className="grid gap-3.5">
@@ -80,32 +153,62 @@ export function TrackedList({
             return (
               <div
                 key={track.id}
-                className="flex flex-col justify-between gap-4 rounded-2xl border border-stone-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center"
+                className="flex flex-col justify-between gap-4 border p-4 sm:flex-row sm:items-center"
+                style={{
+                  backgroundColor: "var(--sd-surface)",
+                  borderColor: "var(--sd-border)",
+                  borderRadius: "var(--sd-radius-lg)",
+                  boxShadow: "var(--sd-shadow-card)",
+                }}
               >
                 <div className="flex min-w-0 items-start gap-3.5">
                   {product.image_url && (
                     <img
                       src={product.image_url}
                       alt={product.title}
-                      className="h-16 w-16 shrink-0 rounded-xl border border-stone-200 object-contain p-1"
+                      className="h-16 w-16 shrink-0 border p-1 object-contain"
+                      style={{
+                        borderColor: "var(--sd-border)",
+                        backgroundColor: "var(--sd-surface-muted)",
+                        borderRadius: "var(--sd-radius-md)",
+                      }}
                     />
                   )}
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="rounded bg-slate-900 px-2 py-0.5 text-[10px] font-bold text-white">
+                      <span
+                        className="px-2 py-0.5 text-[10px] font-bold"
+                        style={{
+                          backgroundColor: "var(--sd-brand)",
+                          color: "var(--sd-text-inverse)",
+                          borderRadius: "var(--sd-radius-sm)",
+                        }}
+                      >
                         {product.site_name}
                       </span>
                       <span
-                        className={`rounded px-2 py-0.5 text-[10px] font-bold ${
-                          track.paused
-                            ? "bg-stone-200 text-slate-700"
-                            : "bg-emerald-50 text-emerald-700"
-                        }`}
+                        className="px-2 py-0.5 text-[10px] font-bold"
+                        style={{
+                          backgroundColor: track.paused
+                            ? "var(--sd-surface-muted)"
+                            : "var(--sd-success-bg)",
+                          color: track.paused
+                            ? "var(--sd-text-secondary)"
+                            : "var(--sd-success-text)",
+                          borderRadius: "var(--sd-radius-sm)",
+                        }}
                       >
                         {track.paused ? t("pausedBadge") : t("activeBadge")}
                       </span>
                       {!track.alert_armed && track.last_alerted_at && (
-                        <span className="rounded bg-orange-50 px-2 py-0.5 text-[10px] font-bold text-orange-700">
+                        <span
+                          className="px-2 py-0.5 text-[10px] font-bold"
+                          style={{
+                            backgroundColor: "var(--sd-warning-bg)",
+                            color: "var(--sd-warning-text)",
+                            borderRadius: "var(--sd-radius-sm)",
+                          }}
+                        >
                           {t("alertSentBadge")}
                         </span>
                       )}
@@ -114,20 +217,29 @@ export function TrackedList({
                     <button
                       type="button"
                       onClick={() => onSelectProduct(product.id)}
-                      className="mt-1 line-clamp-2 text-left text-sm font-bold text-slate-900 hover:text-orange-600"
+                      className="mt-1.5 line-clamp-2 text-left text-sm font-bold transition"
+                      style={{ color: "var(--sd-text)" }}
                     >
                       {product.title}
                     </button>
 
-                    <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs">
-                      <span className="font-mono-num font-bold text-slate-900">
-                        {formatInr(product.current_price_paise)}
-                      </span>
-                      <span className="font-semibold text-emerald-700">
+                    <div className="mt-2 flex flex-wrap items-center gap-3 text-xs">
+                      <PriceTag paise={product.current_price_paise} size="sm" />
+                      <span
+                        className="font-bold"
+                        style={{ color: "var(--sd-success-text)" }}
+                      >
                         {targetText}
                       </span>
                       {saleName && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                        <span
+                          className="inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-bold"
+                          style={{
+                            backgroundColor: "var(--sd-warning-bg)",
+                            color: "var(--sd-warning-text)",
+                            borderRadius: "var(--sd-radius-pill)",
+                          }}
+                        >
                           <Sparkles className="h-3 w-3" />
                           {saleName}
                         </span>
@@ -135,19 +247,27 @@ export function TrackedList({
                     </div>
 
                     {product.last_error && (
-                      <div className="mt-1 text-[11px] text-amber-700">
+                      <div
+                        className="mt-1 text-[11px] font-medium"
+                        style={{ color: "var(--sd-warning-text)" }}
+                      >
                         {t("lastErrorLabel", { err: product.last_error })}
                       </div>
                     )}
                   </div>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
                   <a
                     href={product.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="rounded-xl border border-stone-200 p-2 text-slate-600 hover:bg-stone-100"
+                    className="tap-target flex w-12 items-center justify-center border"
+                    style={{
+                      borderColor: "var(--sd-border)",
+                      color: "var(--sd-text-secondary)",
+                      borderRadius: "var(--sd-radius-md)",
+                    }}
                     title={t("openStore", { site: product.site_name })}
                   >
                     <ExternalLink className="h-4 w-4" />
@@ -155,7 +275,12 @@ export function TrackedList({
                   <button
                     type="button"
                     onClick={() => onTogglePause(track.id, !track.paused)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-stone-100"
+                    className="tap-target inline-flex items-center gap-1.5 border px-3.5 text-xs font-bold"
+                    style={{
+                      borderColor: "var(--sd-border-strong)",
+                      color: "var(--sd-text)",
+                      borderRadius: "var(--sd-radius-md)",
+                    }}
                   >
                     {track.paused ? (
                       <>
@@ -172,7 +297,13 @@ export function TrackedList({
                   <button
                     type="button"
                     onClick={() => onDelete(track.id)}
-                    className="inline-flex items-center gap-1 rounded-xl border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                    className="tap-target inline-flex items-center gap-1.5 border px-3.5 text-xs font-bold"
+                    style={{
+                      borderColor: "var(--sd-danger-border)",
+                      color: "var(--sd-danger-text)",
+                      backgroundColor: "var(--sd-danger-bg)",
+                      borderRadius: "var(--sd-radius-md)",
+                    }}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     {t("deleteBtn")}

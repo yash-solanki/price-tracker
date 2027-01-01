@@ -1,5 +1,6 @@
-import { Languages, LogIn, LogOut, TrendingDown } from "lucide-react";
+import { Languages, LogIn, LogOut, Moon, Sun, TrendingDown } from "lucide-react";
 import { useI18n } from "../i18n";
+import { useTheme } from "../styles/theme";
 
 export type ActiveTab = "track" | "watchlist" | "sales";
 
@@ -21,29 +22,55 @@ export function Navbar({
   onSignOut,
 }: NavbarProps) {
   const { t, toggleLang } = useI18n();
+  const { theme, toggleTheme } = useTheme();
 
   return (
-    <header className="sticky top-0 z-30 border-b border-stone-200/80 bg-[#fafaf7]/90 backdrop-blur-md">
-      <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
+    <header
+      className="sticky top-0 z-30 border-b backdrop-blur-md"
+      style={{
+        backgroundColor: "var(--sd-surface-glass)",
+        borderColor: "var(--sd-border)",
+      }}
+    >
+      <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-4 py-2.5">
         <button
           type="button"
           onClick={() => onTabChange("track")}
-          className="flex items-center gap-2.5 text-left"
+          className="tap-target flex items-center gap-2.5 text-left"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-orange-400 shadow-sm">
+          <span
+            className="flex h-10 w-10 items-center justify-center shadow-xs"
+            style={{
+              backgroundColor: "var(--sd-brand)",
+              color: "var(--sd-text-inverse)",
+              borderRadius: "var(--sd-radius-md)",
+            }}
+          >
             <TrendingDown className="h-5 w-5" />
           </span>
           <div>
-            <div className="text-base font-extrabold tracking-tight text-slate-900">
+            <div
+              className="text-base font-extrabold tracking-tight sm:text-lg"
+              style={{ color: "var(--sd-text)" }}
+            >
               {t("brandName")}
             </div>
-            <div className="hidden text-[11px] font-medium text-slate-500 sm:block">
+            <div
+              className="hidden text-[11px] font-medium sm:block"
+              style={{ color: "var(--sd-text-muted)" }}
+            >
               {t("brandTagline")}
             </div>
           </div>
         </button>
 
-        <nav className="hidden items-center gap-1 rounded-xl bg-stone-200/60 p-1 sm:flex">
+        <nav
+          className="hidden items-center gap-1 p-1 sm:flex"
+          style={{
+            backgroundColor: "var(--sd-surface-muted)",
+            borderRadius: "var(--sd-radius-md)",
+          }}
+        >
           {(["track", "watchlist", "sales"] as ActiveTab[]).map((tab) => {
             const label =
               tab === "track"
@@ -57,15 +84,24 @@ export function Navbar({
                 key={tab}
                 type="button"
                 onClick={() => onTabChange(tab)}
-                className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  active
-                    ? "bg-white text-slate-900 shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
+                className="tap-target flex items-center gap-1.5 px-3.5 text-xs font-bold transition"
+                style={{
+                  backgroundColor: active ? "var(--sd-surface)" : "transparent",
+                  color: active ? "var(--sd-brand-text)" : "var(--sd-text-secondary)",
+                  borderRadius: "var(--sd-radius-sm)",
+                  boxShadow: active ? "var(--sd-shadow-card)" : "none",
+                }}
               >
                 {label}
                 {tab === "watchlist" && trackCount > 0 && (
-                  <span className="rounded-full bg-orange-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                  <span
+                    className="px-1.5 py-0.5 text-[10px] font-extrabold"
+                    style={{
+                      backgroundColor: "var(--sd-accent)",
+                      color: "var(--sd-text-inverse)",
+                      borderRadius: "var(--sd-radius-pill)",
+                    }}
+                  >
                     {trackCount}
                   </span>
                 )}
@@ -77,43 +113,88 @@ export function Navbar({
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={toggleLang}
-            className="flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-400"
+            onClick={toggleTheme}
+            aria-label={
+              theme === "light" ? t("themeToggleDark") : t("themeToggleLight")
+            }
+            title={
+              theme === "light" ? t("themeToggleDark") : t("themeToggleLight")
+            }
+            className="tap-target flex w-12 items-center justify-center border transition"
+            style={{
+              backgroundColor: "var(--sd-surface)",
+              borderColor: "var(--sd-border)",
+              color: "var(--sd-text-secondary)",
+              borderRadius: "var(--sd-radius-md)",
+            }}
           >
-            <Languages className="h-3.5 w-3.5 text-orange-600" />
+            {theme === "light" ? (
+              <Moon className="h-4 w-4" />
+            ) : (
+              <Sun className="h-4 w-4" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleLang}
+            className="tap-target flex items-center gap-1.5 border px-3 text-xs font-bold transition"
+            style={{
+              backgroundColor: "var(--sd-surface)",
+              borderColor: "var(--sd-border)",
+              color: "var(--sd-text)",
+              borderRadius: "var(--sd-radius-md)",
+            }}
+          >
+            <Languages
+              className="h-4 w-4"
+              style={{ color: "var(--sd-brand)" }}
+            />
             {t("langToggleLabel")}
           </button>
 
           {userEmail ? (
-            <div className="flex items-center gap-2">
-              <span className="hidden max-w-[140px] truncate rounded-lg bg-stone-200/70 px-2.5 py-1.5 text-xs font-medium text-slate-700 md:inline">
-                {userEmail}
-              </span>
-              <button
-                type="button"
-                onClick={onSignOut}
-                title={t("navSignOut")}
-                className="flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-stone-100"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">{t("navSignOut")}</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={onSignOut}
+              title={userEmail}
+              className="tap-target flex items-center gap-1.5 border px-3 text-xs font-bold transition"
+              style={{
+                backgroundColor: "var(--sd-surface)",
+                borderColor: "var(--sd-border)",
+                color: "var(--sd-text)",
+                borderRadius: "var(--sd-radius-md)",
+              }}
+            >
+              <LogOut className="h-4 w-4" />
+              <span className="hidden sm:inline">{t("navSignOut")}</span>
+            </button>
           ) : (
             <button
               type="button"
               onClick={onOpenAuth}
-              className="flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800"
+              className="tap-target flex items-center gap-1.5 px-3.5 text-xs font-bold transition"
+              style={{
+                backgroundColor: "var(--sd-brand)",
+                color: "var(--sd-text-inverse)",
+                borderRadius: "var(--sd-radius-md)",
+              }}
             >
-              <LogIn className="h-3.5 w-3.5" />
-              {t("navSignIn")}
+              <LogIn className="h-4 w-4" />
+              <span>{t("navSignIn")}</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* Mobile bottom tab bar inside sticky header for compact one-handed use */}
-      <div className="flex border-t border-stone-200/70 bg-white/80 px-2 py-1.5 sm:hidden">
+      {/* Mobile-first 48px tab strip */}
+      <div
+        className="flex gap-1 border-t px-2 py-1.5 sm:hidden"
+        style={{
+          backgroundColor: "var(--sd-surface)",
+          borderColor: "var(--sd-border)",
+        }}
+      >
         {(["track", "watchlist", "sales"] as ActiveTab[]).map((tab) => {
           const label =
             tab === "track"
@@ -127,13 +208,25 @@ export function Navbar({
               key={tab}
               type="button"
               onClick={() => onTabChange(tab)}
-              className={`flex flex-1 items-center justify-center gap-1 rounded-lg py-1.5 text-xs font-semibold ${
-                active ? "bg-slate-900 text-white" : "text-slate-600"
-              }`}
+              className="tap-target flex flex-1 items-center justify-center gap-1.5 text-xs font-bold transition"
+              style={{
+                backgroundColor: active ? "var(--sd-brand)" : "transparent",
+                color: active
+                  ? "var(--sd-text-inverse)"
+                  : "var(--sd-text-secondary)",
+                borderRadius: "var(--sd-radius-md)",
+              }}
             >
               {label}
               {tab === "watchlist" && trackCount > 0 && (
-                <span className="rounded-full bg-orange-500 px-1.5 text-[10px] text-white">
+                <span
+                  className="px-1.5 py-0.5 text-[10px] font-extrabold"
+                  style={{
+                    backgroundColor: "var(--sd-accent)",
+                    color: "var(--sd-text-inverse)",
+                    borderRadius: "var(--sd-radius-pill)",
+                  }}
+                >
                   {trackCount}
                 </span>
               )}

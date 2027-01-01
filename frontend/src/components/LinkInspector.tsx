@@ -1,5 +1,12 @@
 import { FormEvent, useState } from "react";
-import { AlertTriangle, Loader2, Search, ShieldAlert } from "lucide-react";
+import {
+  AlertTriangle,
+  Loader2,
+  PackageX,
+  RotateCcw,
+  Search,
+  ShieldAlert,
+} from "lucide-react";
 import { useI18n } from "../i18n";
 import type { ApiErrorPayload, SiteInfo } from "../types/api";
 
@@ -8,6 +15,7 @@ interface LinkInspectorProps {
   loading: boolean;
   error: ApiErrorPayload | null;
   onInspect: (url: string) => Promise<void>;
+  onClearError: () => void;
 }
 
 export function LinkInspector({
@@ -15,6 +23,7 @@ export function LinkInspector({
   loading,
   error,
   onInspect,
+  onClearError,
 }: LinkInspectorProps) {
   const { t } = useI18n();
   const [url, setUrl] = useState("");
@@ -25,58 +34,149 @@ export function LinkInspector({
     await onInspect(url.trim());
   };
 
-  const renderErrorMessage = (err: ApiErrorPayload) => {
-    switch (err.code) {
-      case "invalid_url":
-        return t("errInvalidUrl");
-      case "unsupported_site":
-        return t("errUnsupportedSite");
-      case "site_blocked":
-        return t("errSiteBlocked", { site: err.site ?? "Store" });
-      case "out_of_stock":
-        return t("errOutOfStock", { site: err.site ?? "Store" });
-      case "parse_error":
-        return t("errParseError", { site: err.site ?? "Store" });
-      default:
-        return err.message || t("errGeneric");
-    }
+  const renderError = (err: ApiErrorPayload) => {
+    const isOutOfStock = err.code === "out_of_stock";
+    const isBlocked = err.code === "site_blocked" || err.code === "parse_error";
+
+    let message = err.message || t("errGeneric");
+    if (err.code === "invalid_url") message = t("errInvalidUrl");
+    else if (err.code === "unsupported_site") message = t("errUnsupportedSite");
+    else if (err.code === "site_blocked")
+      message = t("errSiteBlocked", { site: err.site ?? "Store" });
+    else if (err.code === "out_of_stock")
+      message = t("errOutOfStock", { site: err.site ?? "Store" });
+    else if (err.code === "parse_error")
+      message = t("errParseError", { site: err.site ?? "Store" });
+
+    return (
+      <div
+        className="mt-4 flex flex-col gap-3 border p-4 sm:flex-row sm:items-center sm:justify-between"
+        style={{
+          backgroundColor: isBlocked
+            ? "var(--sd-warning-bg)"
+            : "var(--sd-danger-bg)",
+          borderColor: isBlocked
+            ? "var(--sd-warning-border)"
+            : "var(--sd-danger-border)",
+          color: isBlocked
+            ? "var(--sd-warning-text)"
+            : "var(--sd-danger-text)",
+          borderRadius: "var(--sd-radius-lg)",
+        }}
+      >
+        <div className="flex items-start gap-3">
+          {isOutOfStock ? (
+            <PackageX className="mt-0.5 h-5 w-5 shrink-0" />
+          ) : isBlocked ? (
+            <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" />
+          ) : (
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
+          )}
+          <div>
+            {isOutOfStock && (
+              <div className="text-sm font-extrabold">
+                {t("errOutOfStockTitle")}
+              </div>
+            )}
+            <div className="text-sm font-semibold leading-snug">{message}</div>
+            {err.title && (
+              <div className="mt-1 text-xs opacity-85">{err.title}</div>
+            )}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setUrl("");
+            onClearError();
+          }}
+          className="tap-target inline-flex shrink-0 items-center justify-center gap-1.5 border px-3.5 text-xs font-bold transition"
+          style={{
+            backgroundColor: "var(--sd-surface)",
+            borderColor: "var(--sd-border)",
+            color: "var(--sd-text)",
+            borderRadius: "var(--sd-radius-md)",
+          }}
+        >
+          <RotateCcw className="h-3.5 w-3.5" />
+          {t("retryHintBtn")}
+        </button>
+      </div>
+    );
   };
 
   return (
-    <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-xs sm:p-8">
-      <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-orange-700">
+    <section
+      className="border p-5 sm:p-8"
+      style={{
+        backgroundColor: "var(--sd-surface)",
+        borderColor: "var(--sd-border)",
+        borderRadius: "var(--sd-radius-xl)",
+        boxShadow: "var(--sd-shadow-card)",
+      }}
+    >
+      <div
+        className="mb-3 inline-flex items-center gap-2 px-3 py-1 text-xs font-bold"
+        style={{
+          backgroundColor: "var(--sd-brand-soft)",
+          color: "var(--sd-brand-text)",
+          borderRadius: "var(--sd-radius-pill)",
+        }}
+      >
         {t("heroBadge")}
       </div>
-      <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+
+      <h1
+        className="text-2xl font-extrabold leading-tight tracking-tight sm:text-3xl"
+        style={{ color: "var(--sd-text)" }}
+      >
         {t("heroTitle")}
       </h1>
-      <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600">
+      <p
+        className="mt-2 max-w-2xl text-sm leading-relaxed"
+        style={{ color: "var(--sd-text-secondary)" }}
+      >
         {t("heroSubtitle")}
       </p>
 
       <form
         onSubmit={handleSubmit}
-        className="mt-5 flex flex-col gap-2.5 sm:flex-row"
+        className="mt-5 flex flex-col gap-3 sm:flex-row"
       >
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search
+            className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2"
+            style={{ color: "var(--sd-text-muted)" }}
+          />
           <input
             type="url"
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             placeholder={t("urlPlaceholder")}
-            className="w-full rounded-xl border border-stone-300 bg-stone-50/70 py-3 pr-4 pl-10 text-sm text-slate-900 outline-none transition focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/20"
+            className="min-h-[54px] w-full border pr-4 pl-12 text-sm font-medium outline-none transition sm:text-base"
+            style={{
+              backgroundColor: "var(--sd-surface-muted)",
+              borderColor: "var(--sd-border-strong)",
+              color: "var(--sd-text)",
+              borderRadius: "var(--sd-radius-md)",
+            }}
             required
           />
         </div>
         <button
           type="submit"
           disabled={loading}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-orange-600 px-5 py-3 text-sm font-bold text-white shadow-xs transition hover:bg-orange-700 disabled:opacity-60"
+          className="inline-flex min-h-[54px] items-center justify-center gap-2 px-6 text-sm font-extrabold transition disabled:opacity-60 sm:text-base"
+          style={{
+            backgroundColor: "var(--sd-brand)",
+            color: "var(--sd-text-inverse)",
+            borderRadius: "var(--sd-radius-md)",
+          }}
         >
           {loading ? (
             <>
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <Loader2 className="h-5 w-5 animate-spin" />
               {t("inspectingBtn")}
             </>
           ) : (
@@ -85,41 +185,33 @@ export function LinkInspector({
         </button>
       </form>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-        <span className="font-semibold text-slate-600">
+      <div
+        className="mt-4 flex flex-wrap items-center gap-2 text-xs"
+        style={{ color: "var(--sd-text-muted)" }}
+      >
+        <span
+          className="font-bold"
+          style={{ color: "var(--sd-text-secondary)" }}
+        >
           {t("supportedSitesLabel")}
         </span>
         {sites.map((site) => (
           <span
             key={site.id}
-            className="rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1 font-medium text-slate-700"
+            className="border px-2.5 py-1 font-semibold"
+            style={{
+              backgroundColor: "var(--sd-surface-muted)",
+              borderColor: "var(--sd-border)",
+              color: "var(--sd-text-secondary)",
+              borderRadius: "var(--sd-radius-sm)",
+            }}
           >
             {site.display_name}
           </span>
         ))}
       </div>
 
-      {error && (
-        <div
-          className={`mt-4 flex items-start gap-3 rounded-2xl border p-4 text-sm ${
-            error.code === "site_blocked" || error.code === "parse_error"
-              ? "border-amber-200 bg-amber-50 text-amber-900"
-              : "border-rose-200 bg-rose-50 text-rose-900"
-          }`}
-        >
-          {error.code === "site_blocked" ? (
-            <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
-          ) : (
-            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
-          )}
-          <div>
-            <div className="font-semibold">{renderErrorMessage(error)}</div>
-            {error.title && (
-              <div className="mt-1 text-xs opacity-80">{error.title}</div>
-            )}
-          </div>
-        </div>
-      )}
+      {error && renderError(error)}
     </section>
   );
 }

@@ -1,48 +1,75 @@
 import type { TranslationKeys } from "./en";
 
 export const hi: Record<TranslationKeys, string> = {
-  brandName: "मोलवॉच",
-  brandTagline: "कोई भी प्रोडक्ट ट्रैक करें, सही कीमत पर खरीदें।",
-  navHome: "प्रोडक्ट जांचें",
-  navMyTracks: "मेरी वॉचलिस्ट",
+  brandName: "सहीदाम",
+  brandTagline: "असली दाम पहचानो, सही समय पर खरीदो।",
+  navHome: "कीमत जांचें",
+  navMyTracks: "वॉचलिस्ट",
   navSales: "सेल कैलेंडर",
   navSignIn: "लॉगिन करें",
   navSignOut: "लॉगआउट",
   langToggleLabel: "English",
+  themeToggleDark: "डार्क मोड",
+  themeToggleLight: "लाइट मोड",
 
   heroBadge: "फ्री • भारत • बिना स्पैम अलर्ट",
-  heroTitle: "कोई भी प्रोडक्ट लिंक पेस्ट करें। असली दाम गिरने पर अलर्ट पाएं।",
+  heroTitle: "कोई भी प्रोडक्ट लिंक पेस्ट करें। नकली सेल पहचानें, असली छूट पाएं।",
   heroSubtitle:
-    "मिक्सर, प्रोटीन, इलेक्ट्रॉनिक्स, कपड़े, कार एक्सेसरीज़ — ऑनलाइन बिकने वाला कुछ भी ट्रैक करें। टारगेट या 3/6 महीने के सबसे कम दाम से नीचे जाने पर एक बार ईमेल अलर्ट मिलेगा।",
+    "मिक्सर, प्रोटीन, इलेक्ट्रॉनिक्स, कपड़े, कार सामान — ऑनलाइन बिकने वाला कुछ भी ट्रैक करें। दिन में 2 बार ऑटो-चेक और टारगेट पर एक बार ईमेल अलर्ट।",
   urlPlaceholder: "Amazon.in, Flipkart, HealthKart, Nutrabay या Croma का लिंक पेस्ट करें...",
   inspectBtn: "कीमत देखें",
   inspectingBtn: "लाइव जांच जारी...",
   supportedSitesLabel: "सपोर्टेड साइट्स:",
+
+  loadingTitle: "लाइव कीमत और 90 दिन का औसत जांचा जा रहा है...",
+  loadingSubtitle: "स्टोर पेज से सटीक दाम और आने वाली सेल की जानकारी निकाली जा रही है।",
+
+  emptyHomeTitle: "सही दाम जांचने के लिए तैयार",
+  emptyHomeSub:
+    "ऊपर किसी भी प्रोडक्ट का लिंक पेस्ट करें — जानें कि छूट असली है या सेल से पहले दाम बढ़ाया गया था।",
+  emptyStep1Title: "1. लिंक पेस्ट करें",
+  emptyStep1Desc: "किसी भी कैटेगरी का ऑनलाइन प्रोडक्ट ट्रैक करें।",
+  emptyStep2Title: "2. असली vs नकली सेल",
+  emptyStep2Desc: "90 दिन के औसत से तुलना करके सच देखें।",
+  emptyStep3Title: "3. एक बार अलर्ट पाएं",
+  emptyStep3Desc: "टारगेट या 3/6 माह न्यूनतम पर ईमेल अलर्ट।",
 
   errInvalidUrl: "कृपया https:// से शुरू होने वाला सही प्रोडक्ट लिंक डालें",
   errUnsupportedSite:
     "यह साइट अभी सपोर्टेड नहीं है। Amazon.in, Flipkart, HealthKart, Nutrabay या Croma का लिंक आज़माएं।",
   errSiteBlocked:
     "{site} ने अभी ऑटोमेटेड रिक्वेस्ट ब्लॉक कर दी है। गलत कीमत नहीं दिखाई गई है — थोड़ी देर बाद कोशिश करें या लिंक सीधे खोलें।",
-  errOutOfStock: "यह प्रोडक्ट अभी {site} पर आउट ऑफ स्टॉक है।",
+  errOutOfStockTitle: "फिलहाल स्टॉक खत्म (Out of Stock)",
+  errOutOfStock: "यह प्रोडक्ट अभी {site} पर उपलब्ध नहीं है। कोई गलत कीमत सेव नहीं की गई।",
   errParseError:
     "{site} से सटीक कीमत नहीं मिल सकी। गलत कीमत से बचाने के लिए कोई डेटा सेव नहीं किया गया।",
   errGeneric: "प्रोडक्ट जांचते समय कुछ समस्या आई।",
+  retryHintBtn: "हटाएं और दूसरा लिंक जांचें",
 
   currentPrice: "मौजूदा कीमत",
-  lowestAllTime: "अब तक का सबसे कम",
-  highestAllTime: "अब तक का सबसे ज़्यादा",
+  avg90dLabel: "90 दिन का औसत",
+  lowestAllTime: "अब तक सबसे कम",
+  highestAllTime: "अब तक सबसे ज़्यादा",
   lowest3m: "3 महीने का न्यूनतम",
   lowest6m: "6 महीने का न्यूनतम",
   inStock: "स्टॉक में उपलब्ध",
   outOfStock: "स्टॉक खत्म",
-  lastChecked: "आखिरी जांच",
   openStore: "{site} पर खोलें",
   notEnoughData: "कीमत का ग्राफ दिखाने के लिए कम से कम 2 जांच ज़रूरी हैं",
   priceHistoryTitle: "कीमत का इतिहास",
-  priceHistorySub: "दिन में 2 बार ऑटो-चेक से आपका असली न्यूनतम मूल्य रिकॉर्ड बनता है।",
+  priceHistorySub: "दिन में 2 बार ऑटो-चेक से 3 और 6 महीने का असली रिकॉर्ड बनता है।",
   targetLineLabel: "टारगेट",
   pointsLabel: "{count} रिकॉर्ड",
+
+  verdictRealTitle: "Real Discount — 90 दिन के औसत से {pct}% कम",
+  verdictRealSub: "90 दिन के औसत ({avg}) से सचमुच सस्ता है। खरीदने या ट्रैक करने का बढ़िया मौका।",
+  verdictFakeTitle: "Fake Sale Warning — सेल से पहले दाम बढ़ाया गया था",
+  verdictFakeWithPctTitle: "Fake Sale Warning — 90 दिन के औसत से {pct}% ज़्यादा",
+  verdictFakeSub: "हाल ही में दाम 90 दिन के औसत ({avg}) से ऊपर बढ़ाया गया था। जल्दबाज़ी न करें!",
+  verdictFairTitle: "सामान्य कीमत — 90 दिन के औसत के आसपास",
+  verdictFairSub: "मौजूदा दाम 90 दिन के औसत ({avg}) के करीब है। नीचे प्राइस ड्रॉप अलर्ट लगाएं।",
+  verdictBaselineTitle: "निगरानी शुरू — आज से रिकॉर्ड बन रहा है",
+  verdictBaselineSub: "Real vs Fake छूट जांचने के लिए 2+ रिकॉर्ड ज़रूरी हैं। दिन में 2 बार चेक अपने आप होगा।",
 
   targetCardTitle: "प्राइस ड्रॉप अलर्ट सेट करें",
   targetModeExact: "तय टारगेट कीमत (₹)",
@@ -57,7 +84,7 @@ export const hi: Record<TranslationKeys, string> = {
   alertSavedMsg: "अलर्ट चालू है! कीमत टारगेट पर पहुंचते ही एक ईमेल मिलेगा।",
   loginToTrackPrompt: "अलर्ट सेव करने के लिए अपने ईमेल से लॉगिन करें।",
 
-  saleBannerHeadline: "सेल आने वाली है — थोड़ा रुकना फायदेमंद हो सकता है!",
+  saleBannerHeadline: "सेल आ रही है — थोड़ा रुकना फायदेमंद हो सकता है!",
   saleActiveHeadline: "बड़ी सेल अभी लाइव है — खरीदने से पहले ऑफर जांचें!",
   saleDaysLeft: "{days} दिन में शुरू",
   saleWindowLabel: "{start} से {end}",
@@ -68,8 +95,10 @@ export const hi: Record<TranslationKeys, string> = {
 
   watchlistTitle: "मेरे ट्रैक किए गए प्रोडक्ट",
   watchlistSub: "दिन में 2 बार अपने आप जांच। हर प्राइस ड्रॉप पर सिर्फ एक ईमेल अलर्ट।",
+  watchlistLoading: "आपकी वॉचलिस्ट लोड हो रही है...",
   watchlistEmptyTitle: "आपकी वॉचलिस्ट खाली है",
   watchlistEmptySub: "कीमत देखने और अलर्ट लगाने के लिए ऊपर किसी प्रोडक्ट का लिंक पेस्ट करें।",
+  watchlistGoInspectBtn: "प्रोडक्ट लिंक जांचें",
   watchlistLoginTitle: "वॉचलिस्ट देखने के लिए लॉगिन करें",
   watchlistLoginSub: "प्राइस अलर्ट पाने और अपने प्रोडक्ट मैनेज करने के लिए ईमेल से लॉगिन करें।",
   pauseBtn: "रोकें",
@@ -96,5 +125,5 @@ export const hi: Record<TranslationKeys, string> = {
   changeEmailBtn: "दूसरा ईमेल बदलें",
   devOtpNotice: "डेव मोड (RESEND_API_KEY नहीं है): आपका OTP है {code}",
   closeBtn: "बंद करें",
-  footerText: "स्वतंत्र प्राइस ट्रैकर • $0 फ्री-टियर इंफ्रा • गलत कीमत कभी नहीं दिखाई जाती।",
+  footerText: "सहीदाम • $0 फ्री-टियर प्राइस ट्रैकर • गलत कीमत कभी नहीं दिखाई जाती।",
 };

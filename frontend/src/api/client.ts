@@ -112,12 +112,22 @@ export const api = {
     request<void>(`/api/tracks/${id}`, { method: "DELETE" }, token),
 };
 
-export function formatInr(paise: number | null | undefined): string {
-  if (paise == null) return "—";
+export interface FormattedInr {
+  symbol: string;
+  amount: string;
+  full: string;
+}
+
+/** Splits ₹ symbol from digits so components can size the rupee sign cleanly on one line. */
+export function splitInr(paise: number | null | undefined): FormattedInr | null {
+  if (paise == null) return null;
   const rupees = paise / 100;
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
+  const amount = new Intl.NumberFormat("en-IN", {
     maximumFractionDigits: rupees % 1 === 0 ? 0 : 2,
   }).format(rupees);
+  return { symbol: "₹", amount, full: `₹${amount}` };
+}
+
+export function formatInr(paise: number | null | undefined): string {
+  return splitInr(paise)?.full ?? "—";
 }

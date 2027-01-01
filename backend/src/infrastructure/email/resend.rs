@@ -51,7 +51,7 @@ impl ResendEmailSender {
 #[async_trait]
 impl EmailSender for ResendEmailSender {
     async fn send_otp(&self, to_email: &str, code: &str) -> Result<(), DomainError> {
-        let subject = format!("Your MolWatch login code: {code}");
+        let subject = format!("Your SahiDaam login code: {code}");
         let body = format!(
             "Your one-time login code is {code}.\nIt expires in 10 minutes.\n\nIf you did not request this, ignore this email."
         );

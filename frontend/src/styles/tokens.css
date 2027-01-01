@@ -1,0 +1,128 @@
+/* Centralized SahiDaam Design System Tokens (light default, dark-mode ready) */
+:root,
+[data-theme="light"] {
+  /* Brand & Accent */
+  --sd-brand: #0b5d47;
+  --sd-brand-hover: #084736;
+  --sd-brand-soft: #e6f4ef;
+  --sd-brand-text: #064030;
+  --sd-accent: #d97706;
+  --sd-accent-hover: #b45309;
+  --sd-accent-soft: #fef3c7;
+  --sd-accent-text: #78350f;
+
+  /* Surfaces & Borders */
+  --sd-bg: #f7f7f2;
+  --sd-bg-subtle: #efefe8;
+  --sd-surface: #ffffff;
+  --sd-surface-muted: #f2f1eb;
+  --sd-surface-glass: rgba(247, 247, 242, 0.92);
+  --sd-backdrop: rgba(11, 26, 21, 0.54);
+  --sd-border: #e1dfd4;
+  --sd-border-strong: #c6c3b4;
+
+  /* Typography Colors */
+  --sd-text: #101c18;
+  --sd-text-secondary: #394842;
+  --sd-text-muted: #5d6e67;
+  --sd-text-inverse: #ffffff;
+
+  /* Semantic Status Colors */
+  --sd-success-bg: #e7f6ee;
+  --sd-success-border: #7fd1a8;
+  --sd-success-text: #085432;
+  --sd-success-solid: #0f7a49;
+
+  --sd-warning-bg: #fef5e2;
+  --sd-warning-border: #efc164;
+  --sd-warning-text: #7c440a;
+  --sd-warning-solid: #d97706;
+
+  --sd-danger-bg: #fdecec;
+  --sd-danger-border: #f19b9b;
+  --sd-danger-text: #8f1818;
+  --sd-danger-solid: #dc2626;
+
+  --sd-info-bg: #ebf2fe;
+  --sd-info-border: #b3ccf8;
+  --sd-info-text: #1a3f94;
+
+  /* Chart Tokens */
+  --sd-chart-line: #0b5d47;
+  --sd-chart-area: rgba(11, 93, 71, 0.16);
+  --sd-chart-target: #d97706;
+  --sd-chart-grid: #e4e2d8;
+
+  /* Spacing, Radii, Shadows, Tap Targets */
+  --sd-space-xs: 0.375rem;
+  --sd-space-sm: 0.625rem;
+  --sd-space-md: 1rem;
+  --sd-space-lg: 1.5rem;
+  --sd-space-xl: 2rem;
+
+  --sd-radius-sm: 0.625rem;
+  --sd-radius-md: 0.875rem;
+  --sd-radius-lg: 1.25rem;
+  --sd-radius-xl: 1.625rem;
+  --sd-radius-pill: 9999px;
+
+  --sd-shadow-card: 0 1px 2px rgba(16, 28, 24, 0.05), 0 8px 24px rgba(16, 28, 24, 0.04);
+  --sd-shadow-elevated: 0 16px 36px rgba(16, 28, 24, 0.14);
+
+  --sd-font-sans: "Plus Jakarta Sans", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
+  --sd-font-price: "Space Grotesk", "JetBrains Mono", "Plus Jakarta Sans", monospace;
+  --sd-tap-min: 48px;
+}
+
+/* Ready-to-activate Dark Mode token map */
+[data-theme="dark"] {
+  --sd-brand: #179c77;
+  --sd-brand-hover: #1fb58b;
+  --sd-brand-soft: #103228;
+  --sd-brand-text: #8ee5c9;
+  --sd-accent: #f59e0b;
+  --sd-accent-hover: #fbbf24;
+  --sd-accent-soft: #3a290b;
+  --sd-accent-text: #fde68a;
+
+  --sd-bg: #0c1412;
+  --sd-bg-subtle: #111c19;
+  --sd-surface: #15231f;
+  --sd-surface-muted: #1c2e29;
+  --sd-surface-glass: rgba(12, 20, 18, 0.9);
+  --sd-backdrop: rgba(0, 0, 0, 0.72);
+  --sd-border: #263b34;
+  --sd-border-strong: #37534a;
+
+  --sd-text: #eef5f2;
+  --sd-text-secondary: #c4d4ce;
+  --sd-text-muted: #8da39b;
+  --sd-text-inverse: #091310;
+
+  --sd-success-bg: #0e2e20;
+  --sd-success-border: #1d6b48;
+  --sd-success-text: #80e2b1;
+  --sd-success-solid: #179c77;
+
+  --sd-warning-bg: #31230c;
+  --sd-warning-border: #785315;
+  --sd-warning-text: #fbd38d;
+  --sd-warning-solid: #f59e0b;
+
+  --sd-danger-bg: #341315;
+  --sd-danger-border: #822b30;
+  --sd-danger-text: #fca5a5;
+  --sd-danger-solid: #ef4444;
+
+  --sd-info-bg: #13223d;
+  --sd-info-border: #294980;
+  --sd-info-text: #a5c4fa;
+
+  --sd-chart-line: #23b58c;
+  --sd-chart-area: rgba(35, 181, 140, 0.22);
+  --sd-chart-target: #f59e0b;
+  --sd-chart-grid: #273c35;
+
+  --sd-shadow-card: 0 2px 6px rgba(0, 0, 0, 0.35), 0 10px 26px rgba(0, 0, 0, 0.25);
+  --sd-shadow-elevated: 0 18px 40px rgba(0, 0, 0, 0.55);
+}

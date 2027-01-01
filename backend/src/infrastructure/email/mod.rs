@@ -42,7 +42,7 @@ pub fn build_alert_text(alert: &PriceAlertEmail) -> (String, String) {
         .unwrap_or_default();
 
     let body = format!(
-        "Good news!\n\nProduct: {}\nSite: {}\nCurrent Price: {}\n{}\nLink: {}{}\n\nHappy saving!\nMolWatch Price Tracker",
+        "Good news!\n\nProduct: {}\nSite: {}\nCurrent Price: {}\n{}\nLink: {}{}\n\nHappy saving!\nSahiDaam Price Tracker",
         alert.product_title, alert.site_name, current, ref_line, alert.product_url, sale_note
     );
     (subject, body)

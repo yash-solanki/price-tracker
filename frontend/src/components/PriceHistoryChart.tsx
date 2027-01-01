@@ -15,7 +15,15 @@ export function PriceHistoryChart({
 
   if (history.length < 2) {
     return (
-      <div className="flex h-44 items-center justify-center rounded-2xl border border-dashed border-stone-300 bg-stone-50/70 px-4 text-center text-xs font-medium text-slate-500">
+      <div
+        className="flex h-44 items-center justify-center border border-dashed px-4 text-center text-xs font-semibold"
+        style={{
+          backgroundColor: "var(--sd-surface-muted)",
+          borderColor: "var(--sd-border-strong)",
+          color: "var(--sd-text-muted)",
+          borderRadius: "var(--sd-radius-lg)",
+        }}
+      >
         {t("notEnoughData")}
       </div>
     );
@@ -23,7 +31,7 @@ export function PriceHistoryChart({
 
   const width = 640;
   const height = 220;
-  const padL = 62;
+  const padL = 66;
   const padR = 16;
   const padT = 18;
   const padB = 28;
@@ -61,21 +69,20 @@ export function PriceHistoryChart({
     });
 
   return (
-    <div className="w-full overflow-hidden rounded-2xl border border-stone-200 bg-white p-3">
+    <div
+      className="w-full overflow-hidden border p-3"
+      style={{
+        backgroundColor: "var(--sd-surface)",
+        borderColor: "var(--sd-border)",
+        borderRadius: "var(--sd-radius-lg)",
+      }}
+    >
       <svg
         viewBox={`0 0 ${width} ${height}`}
         className="h-52 w-full"
         role="img"
         aria-label={t("priceHistoryTitle")}
       >
-        <defs>
-          <linearGradient id="priceArea" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#ea580c" stopOpacity="0.22" />
-            <stop offset="100%" stopColor="#ea580c" stopOpacity="0.01" />
-          </linearGradient>
-        </defs>
-
-        {/* Horizontal grid lines */}
         {[0, 0.5, 1].map((frac) => {
           const val = plotMin + plotSpan * (1 - frac);
           const y = padT + innerH * frac;
@@ -86,14 +93,14 @@ export function PriceHistoryChart({
                 y1={y}
                 x2={width - padR}
                 y2={y}
-                stroke="#e7e5e4"
+                stroke="var(--sd-chart-grid)"
                 strokeDasharray="3 3"
               />
               <text
                 x={padL - 8}
                 y={y + 4}
                 textAnchor="end"
-                className="fill-slate-500 text-[10px]"
+                style={{ fill: "var(--sd-text-muted)", fontSize: "10px" }}
               >
                 {formatInr(Math.round(val))}
               </text>
@@ -101,7 +108,6 @@ export function PriceHistoryChart({
           );
         })}
 
-        {/* Target threshold line */}
         {targetY !== null && (
           <g>
             <line
@@ -109,7 +115,7 @@ export function PriceHistoryChart({
               y1={targetY}
               x2={width - padR}
               y2={targetY}
-              stroke="#059669"
+              stroke="var(--sd-chart-target)"
               strokeWidth="1.5"
               strokeDasharray="5 4"
             />
@@ -117,17 +123,21 @@ export function PriceHistoryChart({
               x={width - padR}
               y={Math.max(targetY - 5, 12)}
               textAnchor="end"
-              className="fill-emerald-700 text-[10px] font-semibold"
+              style={{
+                fill: "var(--sd-accent-text)",
+                fontSize: "10px",
+                fontWeight: 700,
+              }}
             >
               {t("targetLineLabel")}: {formatInr(targetPaise)}
             </text>
           </g>
         )}
 
-        <polygon points={areaAttr} fill="url(#priceArea)" />
+        <polygon points={areaAttr} fill="var(--sd-chart-area)" />
         <polyline
           fill="none"
-          stroke="#ea580c"
+          stroke="var(--sd-chart-line)"
           strokeWidth="2.5"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -139,8 +149,9 @@ export function PriceHistoryChart({
             key={pt.id}
             cx={toX(idx)}
             cy={toY(pt.price_paise)}
-            r="3.2"
-            className="fill-white stroke-orange-600"
+            r="3.4"
+            fill="var(--sd-surface)"
+            stroke="var(--sd-chart-line)"
             strokeWidth="2"
           >
             <title>
@@ -149,15 +160,18 @@ export function PriceHistoryChart({
           </circle>
         ))}
 
-        {/* X-axis start & end dates */}
-        <text x={padL} y={height - 6} className="fill-slate-400 text-[10px]">
+        <text
+          x={padL}
+          y={height - 6}
+          style={{ fill: "var(--sd-text-muted)", fontSize: "10px" }}
+        >
           {fmtDate(history[0].recorded_at)}
         </text>
         <text
           x={width - padR}
           y={height - 6}
           textAnchor="end"
-          className="fill-slate-400 text-[10px]"
+          style={{ fill: "var(--sd-text-muted)", fontSize: "10px" }}
         >
           {fmtDate(history[history.length - 1].recorded_at)}
         </text>

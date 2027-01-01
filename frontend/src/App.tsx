@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
+import { BellRing, Link2, ShieldCheck } from "lucide-react";
 import { api, ApiClientError } from "./api/client";
 import { AuthModal } from "./components/AuthModal";
 import { LinkInspector } from "./components/LinkInspector";
 import { Navbar, type ActiveTab } from "./components/Navbar";
-import { ProductView } from "./components/ProductView";
+import { ProductView, ProductViewSkeleton } from "./components/ProductView";
 import { SaleCalendarSection } from "./components/SaleCalendarSection";
 import { SaleHintBanner } from "./components/SaleHintBanner";
 import { TrackedList } from "./components/TrackedList";
@@ -19,8 +20,8 @@ import type {
   TrackedItemView,
 } from "./types/api";
 
-const TOKEN_KEY = "molwatch_token";
-const EMAIL_KEY = "molwatch_email";
+const TOKEN_KEY = "sahidaam_token";
+const EMAIL_KEY = "sahidaam_email";
 
 export function App() {
   const { t } = useI18n();
@@ -43,6 +44,7 @@ export function App() {
   );
   const [authOpen, setAuthOpen] = useState(false);
   const [tracks, setTracks] = useState<TrackedItemView[]>([]);
+  const [tracksLoading, setTracksLoading] = useState(false);
   const [savingTrack, setSavingTrack] = useState(false);
   const [trackSaved, setTrackSaved] = useState(false);
 
@@ -55,6 +57,17 @@ export function App() {
         setAllSales(res.all);
       })
       .catch(() => {});
+
+    // Allow deep-linking directly to a tracked product (?product=<uuid>).
+    const pid = new URLSearchParams(window.location.search).get("product");
+    if (pid) {
+      setInspectLoading(true);
+      api
+        .getProduct(pid)
+        .then((detail) => setProductDetail(detail))
+        .catch(() => {})
+        .finally(() => setInspectLoading(false));
+    }
   }, []);
 
   useEffect(() => {
@@ -62,6 +75,7 @@ export function App() {
       setTracks([]);
       return;
     }
+    setTracksLoading(true);
     api
       .listTracks(token)
       .then(setTracks)
@@ -72,7 +86,8 @@ export function App() {
           setToken(null);
           setUserEmail(null);
         }
-      });
+      })
+      .finally(() => setTracksLoading(false));
   }, [token]);
 
   const handleInspect = async (url: string) => {
@@ -98,10 +113,10 @@ export function App() {
     setInspectLoading(true);
     setInspectError(null);
     setTrackSaved(false);
+    setActiveTab("track");
     try {
       const detail = await api.getProduct(productId);
       setProductDetail(detail);
-      setActiveTab("track");
     } finally {
       setInspectLoading(false);
     }
@@ -121,8 +136,7 @@ export function App() {
         target_price_paise: targetPricePaise,
       });
       setTrackSaved(true);
-      const updated = await api.listTracks(token);
-      setTracks(updated);
+      setTracks(await api.listTracks(token));
     } finally {
       setSavingTrack(false);
     }
@@ -176,13 +190,90 @@ export function App() {
               loading={inspectLoading}
               error={inspectError}
               onInspect={handleInspect}
+              onClearError={() => setInspectError(null)}
             />
 
-            {!productDetail && upcomingSales.length > 0 && (
-              <SaleHintBanner hints={upcomingSales} />
+            {inspectLoading && <ProductViewSkeleton />}
+
+            {!inspectLoading && !productDetail && (
+              <div className="space-y-5">
+                {upcomingSales.length > 0 && (
+                  <SaleHintBanner hints={upcomingSales} />
+                )}
+
+                <section
+                  className="border p-5 sm:p-7"
+                  style={{
+                    backgroundColor: "var(--sd-surface)",
+                    borderColor: "var(--sd-border)",
+                    borderRadius: "var(--sd-radius-xl)",
+                    boxShadow: "var(--sd-shadow-card)",
+                  }}
+                >
+                  <h2
+                    className="text-base font-extrabold sm:text-lg"
+                    style={{ color: "var(--sd-text)" }}
+                  >
+                    {t("emptyHomeTitle")}
+                  </h2>
+                  <p
+                    className="mt-1 text-xs sm:text-sm"
+                    style={{ color: "var(--sd-text-muted)" }}
+                  >
+                    {t("emptyHomeSub")}
+                  </p>
+
+                  <div className="mt-5 grid gap-3 sm:grid-cols-3">
+                    {[
+                      {
+                        icon: Link2,
+                        title: t("emptyStep1Title"),
+                        desc: t("emptyStep1Desc"),
+                      },
+                      {
+                        icon: ShieldCheck,
+                        title: t("emptyStep2Title"),
+                        desc: t("emptyStep2Desc"),
+                      },
+                      {
+                        icon: BellRing,
+                        title: t("emptyStep3Title"),
+                        desc: t("emptyStep3Desc"),
+                      },
+                    ].map((card) => (
+                      <div
+                        key={card.title}
+                        className="border p-4"
+                        style={{
+                          backgroundColor: "var(--sd-surface-muted)",
+                          borderColor: "var(--sd-border)",
+                          borderRadius: "var(--sd-radius-lg)",
+                        }}
+                      >
+                        <card.icon
+                          className="h-5 w-5"
+                          style={{ color: "var(--sd-brand)" }}
+                        />
+                        <div
+                          className="mt-2 text-sm font-extrabold"
+                          style={{ color: "var(--sd-text)" }}
+                        >
+                          {card.title}
+                        </div>
+                        <p
+                          className="mt-1 text-xs leading-relaxed"
+                          style={{ color: "var(--sd-text-secondary)" }}
+                        >
+                          {card.desc}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              </div>
             )}
 
-            {productDetail && (
+            {!inspectLoading && productDetail && (
               <ProductView
                 detail={productDetail}
                 isSignedIn={Boolean(token)}
@@ -198,8 +289,10 @@ export function App() {
         {activeTab === "watchlist" && (
           <TrackedList
             items={tracks}
+            loading={tracksLoading}
             isSignedIn={Boolean(token)}
             onOpenAuth={() => setAuthOpen(true)}
+            onGoInspect={() => setActiveTab("track")}
             onSelectProduct={handleSelectProduct}
             onTogglePause={handleTogglePause}
             onDelete={handleDeleteTrack}
@@ -211,7 +304,14 @@ export function App() {
         )}
       </main>
 
-      <footer className="border-t border-stone-200/80 bg-white/70 py-5 text-center text-xs text-slate-500">
+      <footer
+        className="border-t py-5 text-center text-xs font-medium"
+        style={{
+          backgroundColor: "var(--sd-surface)",
+          borderColor: "var(--sd-border)",
+          color: "var(--sd-text-muted)",
+        }}
+      >
         {t("footerText")}
       </footer>
 

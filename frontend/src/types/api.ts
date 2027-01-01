@@ -28,12 +28,20 @@ export interface PricePoint {
   recorded_at: string;
 }
 
+export type DiscountVerdict =
+  | { kind: "real_discount"; percent_below_avg: number }
+  | { kind: "fake_sale_warning"; percent_above_avg: number }
+  | { kind: "fair_price" }
+  | { kind: "building_baseline" };
+
 export interface PriceStats {
   current_paise: number | null;
   lowest_all_time_paise: number | null;
   highest_all_time_paise: number | null;
   lowest_3m_paise: number | null;
   lowest_6m_paise: number | null;
+  avg_90d_paise: number | null;
+  verdict: DiscountVerdict;
 }
 
 export interface SaleEvent {

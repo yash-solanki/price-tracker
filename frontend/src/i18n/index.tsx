@@ -3,7 +3,7 @@ import { en, type Lang, type TranslationKeys } from "./en";
 import { hi } from "./hi";
 
 const DICTS: Record<Lang, Record<TranslationKeys, string>> = { en, hi };
-const STORAGE_KEY = "molwatch_lang";
+const STORAGE_KEY = "sahidaam_lang";
 
 interface I18nContextValue {
   lang: Lang;

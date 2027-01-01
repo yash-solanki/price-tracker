@@ -1,47 +1,75 @@
 export type Lang = "en" | "hi";
 
 export const en = {
-  brandName: "MolWatch",
-  brandTagline: "Track any product. Buy at the real low.",
-  navHome: "Track Product",
-  navMyTracks: "My Watchlist",
+  brandName: "SahiDaam",
+  brandTagline: "Asli daam pehchano. Buy at the real low.",
+  navHome: "Check Price",
+  navMyTracks: "Watchlist",
   navSales: "Sale Calendar",
   navSignIn: "Sign In",
   navSignOut: "Sign Out",
   langToggleLabel: "हिन्दी",
+  themeToggleDark: "Dark mode",
+  themeToggleLight: "Light mode",
 
   heroBadge: "Free • India • Zero-Spam Alerts",
-  heroTitle: "Paste any product link. Catch the real price drop.",
+  heroTitle: "Paste any product link. Catch fake sales & real price drops.",
   heroSubtitle:
-    "Works for anything sold online — mixers, protein, electronics, clothes, car gear, and more. Get one clean email alert when it hits your target or drops below its 3/6-month lowest.",
+    "Track electronics, protein, mixers, clothes, car gear — anything online. We check prices twice a day and send one clean alert when it hits your target.",
   urlPlaceholder: "Paste Amazon.in, Flipkart, HealthKart, Nutrabay, or Croma link...",
   inspectBtn: "Check Price",
   inspectingBtn: "Checking live...",
   supportedSitesLabel: "Supported stores:",
 
+  loadingTitle: "Fetching verified live price...",
+  loadingSubtitle: "Checking store page and calculating 90-day average & sale calendar.",
+
+  emptyHomeTitle: "Ready to verify your next purchase",
+  emptyHomeSub:
+    "Paste any link above to inspect the live price, see whether a discount is real or inflated, and set a target alert.",
+  emptyStep1Title: "1. Paste Any Link",
+  emptyStep1Desc: "Works across categories — no hardcoded filters.",
+  emptyStep2Title: "2. Spot Fake Sales",
+  emptyStep2Desc: "Compare current price against the 90-day average.",
+  emptyStep3Title: "3. Get One Alert",
+  emptyStep3Desc: "Email alert when target or 3/6-month low hits.",
+
   errInvalidUrl: "Please enter a valid product link starting with https://",
-  errUnsupportedSite: "This store is not supported yet. Try Amazon.in, Flipkart, HealthKart, Nutrabay, or Croma.",
+  errUnsupportedSite:
+    "This store is not supported yet. Try Amazon.in, Flipkart, HealthKart, Nutrabay, or Croma.",
   errSiteBlocked:
-    "{site} blocked this automated request right now. No price was guessed — try again later or open the link directly.",
-  errOutOfStock: "This item is currently out of stock on {site}.",
+    "{site} blocked this automated request right now. No wrong price was guessed — try again later or open the store link directly.",
+  errOutOfStockTitle: "Currently Out of Stock",
+  errOutOfStock: "This product is currently unavailable on {site}. No price was fabricated.",
   errParseError:
     "Could not extract a verified price from {site}. To avoid showing a wrong price, nothing was saved.",
   errGeneric: "Something went wrong while checking the product.",
+  retryHintBtn: "Clear & try another link",
 
   currentPrice: "Current Price",
+  avg90dLabel: "90-Day Avg",
   lowestAllTime: "All-Time Low",
   highestAllTime: "All-Time High",
   lowest3m: "3-Month Low",
   lowest6m: "6-Month Low",
   inStock: "In Stock",
   outOfStock: "Out of Stock",
-  lastChecked: "Last checked",
   openStore: "Open on {site}",
   notEnoughData: "Need at least 2 price checks to plot history trend",
   priceHistoryTitle: "Price History",
-  priceHistorySub: "Twice-daily automated checks build your real lowest-price baseline.",
+  priceHistorySub: "Twice-daily checks build your verified 3-month and 6-month baseline.",
   targetLineLabel: "Target",
   pointsLabel: "{count} checks",
+
+  verdictRealTitle: "Real Discount — {pct}% below 90-day average",
+  verdictRealSub: "Genuinely cheaper than its 90-day average ({avg}). Good time to buy or track.",
+  verdictFakeTitle: "Fake Sale Warning — price was inflated before this offer",
+  verdictFakeWithPctTitle: "Fake Sale Warning — {pct}% above 90-day average",
+  verdictFakeSub: "Recent price spiked above its 90-day baseline ({avg}). Avoid rushing!",
+  verdictFairTitle: "Normal Price — near its 90-day average",
+  verdictFairSub: "Currently trading close to the 90-day average ({avg}). Set a drop target below.",
+  verdictBaselineTitle: "Baseline Started — tracking from today",
+  verdictBaselineSub: "We need 2+ checks to confirm Real vs Fake discount. Twice-daily checks are automatic.",
 
   targetCardTitle: "Set Price Drop Alert",
   targetModeExact: "Exact Target Price (₹)",
@@ -56,7 +84,7 @@ export const en = {
   alertSavedMsg: "Alert active! You will receive one email when the target hits.",
   loginToTrackPrompt: "Sign in with your email to save this alert.",
 
-  saleBannerHeadline: "Sale aane wali hai — waiting may save you more!",
+  saleBannerHeadline: "Sale aa rahi hai — waiting may save you more!",
   saleActiveHeadline: "Major sale live right now — compare before buying!",
   saleDaysLeft: "Starts in {days} days",
   saleWindowLabel: "{start} to {end}",
@@ -67,8 +95,10 @@ export const en = {
 
   watchlistTitle: "My Tracked Products",
   watchlistSub: "Checked automatically twice daily. One-time email alert per drop.",
+  watchlistLoading: "Loading your watchlist...",
   watchlistEmptyTitle: "Your watchlist is empty",
   watchlistEmptySub: "Paste a product link above to inspect its live price and set a target.",
+  watchlistGoInspectBtn: "Check a Product Link",
   watchlistLoginTitle: "Sign in to view your watchlist",
   watchlistLoginSub: "Use your email to receive price-drop alerts and manage tracked items.",
   pauseBtn: "Pause",
@@ -95,7 +125,7 @@ export const en = {
   changeEmailBtn: "Use a different email",
   devOtpNotice: "Dev mode (no RESEND_API_KEY): your OTP is {code}",
   closeBtn: "Close",
-  footerText: "Independent price tracker • Built for $0 free-tier reliability • Never shows guessed prices.",
+  footerText: "SahiDaam • Independent $0 free-tier price tracker • Never shows guessed prices.",
 } as const;
 
 export type TranslationKeys = keyof typeof en;
