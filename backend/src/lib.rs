@@ -188,6 +188,14 @@ mod tests {
     };
 
     #[test]
+    fn product_snapshot_supports_optional_quantity_unit() {
+        let snap = ProductSnapshot::validated("Amul Gold Milk".into(), None, 6600, "INR".into())
+            .unwrap()
+            .with_quantity(Some(" 1L ".into()));
+        assert_eq!(snap.quantity.as_deref(), Some("1L"));
+    }
+
+    #[test]
     fn amazon_parser_extracts_price_to_pay_and_ignores_emi() {
         let html = r#"
           <html><body>

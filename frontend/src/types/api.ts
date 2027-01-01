@@ -11,6 +11,7 @@ export interface Product {
   url: string;
   canonical_key: string;
   title: string;
+  quantity: string | null;
   image_url: string | null;
   current_price_paise: number | null;
   currency: string;

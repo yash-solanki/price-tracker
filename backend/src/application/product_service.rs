@@ -62,6 +62,7 @@ impl ProductService {
                     url: parsed_url.to_string(),
                     canonical_key,
                     title: snapshot.title,
+                    quantity: snapshot.quantity.or_else(|| existing.and_then(|p| p.quantity)),
                     image_url: snapshot.image_url,
                     current_price_paise: Some(snapshot.price_paise),
                     currency: snapshot.currency,

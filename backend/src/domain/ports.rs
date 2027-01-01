@@ -24,6 +24,43 @@ pub trait ParserRegistry: Send + Sync {
     fn supported_sites(&self) -> Vec<SiteInfo>;
 }
 
+/// Phase 2 hook: user pincode/coordinates for quick-commerce & grocery basket comparison.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LocationContext {
+    pub pincode: String,
+    pub latitude: Option<f64>,
+    pub longitude: Option<f64>,
+}
+
+/// Phase 2 hook: single grocery item with target pack size (e.g., "500g", "1L").
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GroceryQueryItem {
+    pub query: String,
+    pub quantity: Option<String>,
+    pub count: u32,
+}
+
+/// Phase 2 hook: per-store basket quote including delivery fee for Blinkit, Amazon Now, Flipkart Minutes, Instamart, BigBasket.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GroceryStoreQuote {
+    pub store_id: String,
+    pub store_name: String,
+    pub item_prices_paise: Vec<Option<i64>>,
+    pub delivery_fee_paise: Option<i64>,
+    pub total_paise: Option<i64>,
+}
+
+/// Phase 2 contract for pincode-scoped search platforms (no implementations in MVP).
+#[async_trait]
+pub trait LocationSearchProvider: Send + Sync {
+    fn info(&self) -> SiteInfo;
+    async fn quote_basket(
+        &self,
+        location: &LocationContext,
+        items: &[GroceryQueryItem],
+    ) -> Result<GroceryStoreQuote, DomainError>;
+}
+
 #[async_trait]
 pub trait ProductRepository: Send + Sync {
     async fn find_by_canonical_key(

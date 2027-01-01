@@ -90,6 +90,7 @@ fn row_to_product(row: &sqlx::postgres::PgRow) -> Product {
         url: row.get("url"),
         canonical_key: row.get("canonical_key"),
         title: row.get("title"),
+        quantity: row.get("quantity"),
         image_url: row.get("image_url"),
         current_price_paise: row.get("current_price_paise"),
         currency: row.get("currency"),
@@ -145,11 +146,12 @@ impl ProductRepository for PostgresStore {
     async fn upsert_product(&self, product: Product) -> Result<Product, DomainError> {
         let row = sqlx::query(
             r#"INSERT INTO products
-               (id, site, site_name, url, canonical_key, title, image_url, current_price_paise, currency, in_stock, last_checked_at, last_error, created_at)
-               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+               (id, site, site_name, url, canonical_key, title, quantity, image_url, current_price_paise, currency, in_stock, last_checked_at, last_error, created_at)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
                ON CONFLICT (canonical_key) DO UPDATE SET
                  url = EXCLUDED.url,
                  title = EXCLUDED.title,
+                 quantity = COALESCE(EXCLUDED.quantity, products.quantity),
                  image_url = COALESCE(EXCLUDED.image_url, products.image_url),
                  current_price_paise = COALESCE(EXCLUDED.current_price_paise, products.current_price_paise),
                  in_stock = EXCLUDED.in_stock,
@@ -163,6 +165,7 @@ impl ProductRepository for PostgresStore {
         .bind(&product.url)
         .bind(&product.canonical_key)
         .bind(&product.title)
+        .bind(&product.quantity)
         .bind(&product.image_url)
         .bind(product.current_price_paise)
         .bind(&product.currency)

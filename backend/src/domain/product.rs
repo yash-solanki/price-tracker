@@ -10,7 +10,7 @@ pub struct SiteInfo {
     pub domains: Vec<String>,
 }
 
-/// Generic online product tracked across any category (electronics, supplements, apparel, vehicles).
+/// Generic online product tracked across any category (electronics, supplements, apparel, vehicles, groceries).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Product {
     pub id: Uuid,
@@ -19,6 +19,8 @@ pub struct Product {
     pub url: String,
     pub canonical_key: String,
     pub title: String,
+    /// Optional pack size/unit (e.g., "500g", "1L") reserved for grocery & variant comparisons.
+    pub quantity: Option<String>,
     pub image_url: Option<String>,
     pub current_price_paise: Option<i64>,
     pub currency: String,
@@ -32,6 +34,7 @@ pub struct Product {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ProductSnapshot {
     pub title: String,
+    pub quantity: Option<String>,
     pub image_url: Option<String>,
     pub price_paise: i64,
     pub currency: String,
@@ -54,10 +57,19 @@ impl ProductSnapshot {
         }
         Ok(Self {
             title: clean_title,
+            quantity: None,
             image_url: image_url.filter(|s| !s.trim().is_empty()),
             price_paise,
             currency,
         })
+    }
+
+    /// Attaches normalized pack quantity/unit metadata (e.g. "500g", "1L").
+    pub fn with_quantity(mut self, quantity: Option<String>) -> Self {
+        self.quantity = quantity
+            .map(|q| q.trim().to_string())
+            .filter(|q| !q.is_empty());
+        self
     }
 }
 

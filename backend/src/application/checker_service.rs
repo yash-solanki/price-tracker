@@ -82,6 +82,9 @@ impl CheckerService {
                         .await?;
 
                     product.title = snapshot.title.clone();
+                    if snapshot.quantity.is_some() {
+                        product.quantity = snapshot.quantity.clone();
+                    }
                     if snapshot.image_url.is_some() {
                         product.image_url = snapshot.image_url.clone();
                     }

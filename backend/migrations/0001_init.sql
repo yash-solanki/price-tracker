@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS products (
     url TEXT NOT NULL,
     canonical_key TEXT NOT NULL UNIQUE,
     title TEXT NOT NULL,
+    quantity TEXT,
     image_url TEXT,
     current_price_paise BIGINT,
     currency TEXT NOT NULL DEFAULT 'INR',
@@ -32,6 +33,8 @@ CREATE TABLE IF NOT EXISTS products (
     last_error TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE products ADD COLUMN IF NOT EXISTS quantity TEXT;
 
 CREATE TABLE IF NOT EXISTS price_history (
     id UUID PRIMARY KEY,

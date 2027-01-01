@@ -3,7 +3,8 @@
 ## 1. Project Identity
 - **Independent project**: `price-tracker` is a standalone application. Never copy or share code from any unrelated repository.
 - **$0 Free-Tier Infra Only**: Backend on Render (Rust + Axum), Frontend on Cloudflare Pages (React + Vite + Tailwind), Database on Neon Postgres, Emails via Resend free tier.
-- **Generic Product Tracking**: Never hardcode product categories (electronics, supplements, apparel, vehicles, etc.). Products are modeled generically (`title`, `image_url`, `price`, `site`, `url`).
+- **Generic Product Tracking**: Never hardcode product categories (electronics, supplements, apparel, vehicles, groceries, etc.). Products are modeled generically (`title`, `quantity`, `image_url`, `price`, `site`, `url`).
+- **Phase 2 Readiness (Grocery Compare)**: Keep `Product.quantity` (e.g. `500g`, `1L`) and `domain::ports::LocationSearchProvider` (`LocationContext` with pincode, basket total + delivery fee quotes) decoupled from MVP URL parsers so Blinkit, Amazon Now, Flipkart Minutes, Swiggy Instamart, and BigBasket can plug in cleanly in Phase 2.
 
 ## 2. Clean Architecture (Strict Dependency Rule)
 Backend follows strict inward dependencies:

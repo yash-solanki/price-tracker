@@ -20,6 +20,9 @@ Adding a new site (e.g., CarDekho, Myntra, Ajio): create a new module under `bac
 ## Sale Calendar
 Major Indian sales are configured in `backend/config/sales_calendar.json` (and seeded into Neon `sales_events` when `DATABASE_URL` is configured). When a sale is active or upcoming within 21 days, product pages and alert emails automatically display a helpful waiting hint.
 
+## Phase 2 Roadmap (Architectural Hooks Ready)
+- **Grocery Basket Compare**: `Product` & `ProductSnapshot` include an optional `quantity` unit field (e.g. `500g`, `1L`), and `domain::ports` reserves `LocationSearchProvider` + `LocationContext` (pincode-based item search & delivery-fee basket totals) for future Blinkit, Amazon Now, Flipkart Minutes, Swiggy Instamart, and BigBasket integrations.
+
 ## Local Development (Without `DATABASE_URL`)
 ### Backend
 ```bash
