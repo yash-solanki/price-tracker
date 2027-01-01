@@ -12,6 +12,8 @@ use crate::domain::sale::SaleEvent;
 use crate::domain::tracking::{TargetMode, TrackedItem};
 use crate::domain::user::{OtpChallenge, Session, User};
 
+const INIT_SQL: &str = include_str!("../../../migrations/0001_init.sql");
+
 #[derive(Clone)]
 pub struct PostgresStore {
     pool: PgPool,
@@ -28,8 +30,9 @@ impl PostgresStore {
             .await
             .map_err(|e| DomainError::Internal(format!("Postgres connection failed: {e}")))?;
 
-        sqlx::migrate!("./migrations")
-            .run(&pool)
+        // Run embedded idempotent schema SQL so builds succeed without compile-time DB or proc-macro fs access.
+        sqlx::raw_sql(INIT_SQL)
+            .execute(&pool)
             .await
             .map_err(|e| DomainError::Internal(format!("Postgres migration failed: {e}")))?;
 
