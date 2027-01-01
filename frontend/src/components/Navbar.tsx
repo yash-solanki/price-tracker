@@ -110,7 +110,7 @@ export function Navbar({
           })}
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={toggleTheme}
@@ -120,7 +120,7 @@ export function Navbar({
             title={
               theme === "light" ? t("themeToggleDark") : t("themeToggleLight")
             }
-            className="tap-target flex w-12 items-center justify-center border transition"
+            className="tap-target flex w-11 shrink-0 items-center justify-center border transition sm:w-12"
             style={{
               backgroundColor: "var(--sd-surface)",
               borderColor: "var(--sd-border)",
@@ -138,7 +138,7 @@ export function Navbar({
           <button
             type="button"
             onClick={toggleLang}
-            className="tap-target flex items-center gap-1.5 border px-3 text-xs font-bold transition"
+            className="tap-target flex shrink-0 items-center gap-1 whitespace-nowrap border px-2.5 text-xs font-bold transition sm:gap-1.5 sm:px-3"
             style={{
               backgroundColor: "var(--sd-surface)",
               borderColor: "var(--sd-border)",
@@ -147,7 +147,7 @@ export function Navbar({
             }}
           >
             <Languages
-              className="h-4 w-4"
+              className="h-4 w-4 shrink-0"
               style={{ color: "var(--sd-brand)" }}
             />
             {t("langToggleLabel")}
@@ -158,7 +158,7 @@ export function Navbar({
               type="button"
               onClick={onSignOut}
               title={userEmail}
-              className="tap-target flex items-center gap-1.5 border px-3 text-xs font-bold transition"
+              className="tap-target flex shrink-0 items-center gap-1.5 whitespace-nowrap border px-3 text-xs font-bold transition"
               style={{
                 backgroundColor: "var(--sd-surface)",
                 borderColor: "var(--sd-border)",
@@ -166,21 +166,21 @@ export function Navbar({
                 borderRadius: "var(--sd-radius-md)",
               }}
             >
-              <LogOut className="h-4 w-4" />
+              <LogOut className="h-4 w-4 shrink-0" />
               <span className="hidden sm:inline">{t("navSignOut")}</span>
             </button>
           ) : (
             <button
               type="button"
               onClick={onOpenAuth}
-              className="tap-target flex items-center gap-1.5 px-3.5 text-xs font-bold transition"
+              className="tap-target flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-xs font-bold transition sm:px-3.5"
               style={{
                 backgroundColor: "var(--sd-brand)",
                 color: "var(--sd-text-inverse)",
                 borderRadius: "var(--sd-radius-md)",
               }}
             >
-              <LogIn className="h-4 w-4" />
+              <LogIn className="h-4 w-4 shrink-0" />
               <span>{t("navSignIn")}</span>
             </button>
           )}
