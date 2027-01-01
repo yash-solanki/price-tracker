@@ -1,7 +1,7 @@
-FROM rust:1.85-slim AS builder
+FROM rust:slim-bookworm AS builder
 WORKDIR /app
 
-COPY Cargo.toml ./
+COPY Cargo.toml Cargo.lock ./
 # Pre-cache dependencies cleanly
 RUN mkdir src && echo "fn main() {}" > src/main.rs && cargo build --release && rm -rf src
 
