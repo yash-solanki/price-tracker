@@ -93,6 +93,11 @@ export type CrossStoreOffer =
       url: string;
       image_url: string | null;
       in_stock: boolean;
+      quantity_label?: string | null;
+      unit_value?: number | null;
+      unit_kind?: string | null;
+      rate_per_unit_paise?: number | null;
+      rate_unit_label?: string | null;
     }
   | {
       site_id: string;

@@ -142,8 +142,8 @@ export function App() {
         ? edgeOffers
         : allowedIds.size > 0
           ? mergeStoreOffers(
-              backendRes.offers,
-              edgeOffers.filter((o) => allowedIds.has(o.site_id))
+              edgeOffers.filter((o) => allowedIds.has(o.site_id)),
+              backendRes.offers
             )
           : backendRes.offers;
       setNameSearchResult({ query: backendRes.query, offers: merged });

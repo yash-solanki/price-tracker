@@ -427,6 +427,7 @@ export function ProductView({
             loading={compareLoading}
             currentPricePaise={product.current_price_paise}
             currentSiteName={product.site_name}
+            currentTitle={product.title}
           />
         </div>
 
