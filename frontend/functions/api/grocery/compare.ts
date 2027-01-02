@@ -4,6 +4,7 @@ import {
   scoreGroceryCandidate,
   type ParsedQuantity,
 } from "../../../src/utils/groceryMath";
+import { withAmazonAffiliateTag } from "../../../src/utils/affiliate";
 
 export interface GroceryQueryItem {
   id: string;
@@ -468,7 +469,7 @@ async function searchAmazonFallback(
         mrpPaise: null,
         packLabel: qty?.rawLabel || null,
         qty,
-        url: `https://www.amazon.in/dp/${asin}`,
+        url: withAmazonAffiliateTag(`https://www.amazon.in/dp/${asin}`),
         imageUrl: imgMatch?.[1] || null,
       });
     }

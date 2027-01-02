@@ -187,6 +187,18 @@ export function TrustPages({ page, onNavigateHome }: TrustPagesProps) {
             <p className="text-xs leading-relaxed sm:text-sm">{t("aboutLimitsBody1")}</p>
             <p className="text-xs leading-relaxed sm:text-sm">{t("aboutLimitsBody2")}</p>
           </div>
+
+          <div
+            className="border p-4 text-xs font-medium leading-relaxed sm:text-sm"
+            style={{
+              backgroundColor: "var(--sd-surface-muted)",
+              borderColor: "var(--sd-border)",
+              color: "var(--sd-text-secondary)",
+              borderRadius: "var(--sd-radius-md)",
+            }}
+          >
+            {t("amazonDisclosure")}
+          </div>
         </section>
       )}
 

@@ -510,6 +510,9 @@ export function App() {
             })}
           </nav>
           <div>{t("footerText")}</div>
+          <div className="text-[11px]" style={{ color: "var(--sd-text-muted)" }}>
+            {t("amazonDisclosure")}
+          </div>
         </div>
       </footer>
 

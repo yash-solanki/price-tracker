@@ -3,6 +3,7 @@ import {
   parseQuantityFromText,
   type ParsedQuantity,
 } from "../../../src/utils/groceryMath";
+import { withAmazonAffiliateTag } from "../../../src/utils/affiliate";
 
 type OfferStatus =
   | {
@@ -308,7 +309,9 @@ function extractNextData(html: string): Record<string, unknown> | null {
 
 async function fetchAmazon(rawQuery: string): Promise<StoreSearchPool> {
   const q = buildQuery(rawQuery);
-  const searchUrl = `https://www.amazon.in/s?k=${encodeURIComponent(q)}`;
+  const searchUrl = withAmazonAffiliateTag(
+    `https://www.amazon.in/s?k=${encodeURIComponent(q)}`
+  );
   try {
     const res = await fetch(searchUrl, { headers: HEADERS, signal: AbortSignal.timeout(7000) });
     const html = await res.text();
@@ -329,7 +332,7 @@ async function fetchAmazon(rawQuery: string): Promise<StoreSearchPool> {
       candidates.push({
         title: titleM[1].trim(),
         pricePaise,
-        url: `https://www.amazon.in/dp/${asin}`,
+        url: withAmazonAffiliateTag(`https://www.amazon.in/dp/${asin}`),
         imageUrl: imgM?.[1] || null,
         inStock: true,
       });

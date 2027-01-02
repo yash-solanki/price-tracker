@@ -208,6 +208,7 @@ export const en = {
   footerTerms: "Terms",
   footerPrivacy: "Privacy Policy",
   footerContact: "Contact",
+  amazonDisclosure: "As an Amazon Associate, SahiDaam earns from qualifying purchases.",
   trustBackHome: "Back to SahiDaam",
 
   homeMetaTitle: "SahiDaam — Real Price Tracker & Fake Discount Detector for India",
