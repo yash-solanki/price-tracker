@@ -303,26 +303,92 @@ async function searchJioMart(
   item: GroceryQueryItem,
   pincode: string
 ): Promise<StoreOfferResult> {
+  const locationHeader = JSON.stringify({ pincode });
+  const cookieHeader = `pincode=${pincode}; NMS_PINCODE=${pincode}`;
+  const blockedCategories = new Set([
+    "Beauty",
+    "Personal Care",
+    "Garden & Outdoor",
+    "Home & Kitchen",
+    "Fashion",
+  ]);
+
   try {
-    const res = await fetch(
-      `https://www.jiomart.com/search/${encodeURIComponent(item.query)}`,
+    const apiRes = await fetch(
+      `https://www.jiomart.com/service/application/catalog/v1.0/products/?q=${encodeURIComponent(item.query)}&page_size=24&pin_code=${encodeURIComponent(pincode)}`,
       {
         headers: {
           ...BROWSER_HEADERS,
-          cookie: `pincode=${pincode}; NMS_PINCODE=${pincode}`,
+          "x-location-detail": locationHeader,
+          cookie: cookieHeader,
         },
         signal: AbortSignal.timeout(8000),
       }
     );
-    if (res.status === 403 || res.status === 429) {
-      return { storeId: "jiomart", status: "blocked", reason: `HTTP ${res.status}` };
+
+    if (apiRes.status === 403 || apiRes.status === 429) {
+      return { storeId: "jiomart", status: "blocked", reason: `HTTP ${apiRes.status}` };
     }
+
+    const candidates: Candidate[] = [];
+    if (apiRes.ok) {
+      const body = (await apiRes.json()) as {
+        items?: Array<{
+          name?: string;
+          slug?: string;
+          sellable?: boolean;
+          price?: { effective?: { min?: number }; marked?: { min?: number } };
+          attributes?: {
+            "product-size"?: string;
+            "l1-category"?: string[];
+          };
+          medias?: Array<{ url?: string }>;
+        }>;
+      };
+
+      for (const entry of body.items || []) {
+        if (entry.sellable === false) continue;
+        const l1 = entry.attributes?.["l1-category"]?.[0] || "";
+        if (blockedCategories.has(l1)) continue;
+        const title = entry.name?.trim();
+        const pricePaise = rupeesToPaise(entry.price?.effective?.min);
+        if (!title || !pricePaise || !entry.slug) continue;
+
+        const packLabel = entry.attributes?.["product-size"]?.trim() || null;
+        const qty =
+          (packLabel && parseQuantityFromText(packLabel)) ||
+          parseQuantityFromText(title);
+        candidates.push({
+          title,
+          pricePaise,
+          mrpPaise: rupeesToPaise(entry.price?.marked?.min),
+          packLabel,
+          qty,
+          url: `https://www.jiomart.com/p/groceries/${entry.slug}`,
+          imageUrl: entry.medias?.[0]?.url || null,
+        });
+      }
+    }
+
+    if (candidates.length > 0) {
+      const picked = pickBestStoreOffer("jiomart", item, candidates);
+      if (picked.status === "found") return picked;
+    }
+
+    // Fallback to SSR HTML for core 1P staples embedded on search page.
+    const res = await fetch(
+      `https://www.jiomart.com/search/${encodeURIComponent(item.query)}`,
+      {
+        headers: { ...BROWSER_HEADERS, cookie: cookieHeader },
+        signal: AbortSignal.timeout(8000),
+      }
+    );
     if (!res.ok) return { storeId: "jiomart", status: "not_found" };
 
     const html = await res.text();
-    const candidates: Candidate[] = [];
+    const ssrCandidates: Candidate[] = [];
     const blocks = html.split('"sellable":true');
-    for (const block of blocks.slice(1, 14)) {
+    for (const block of blocks.slice(1, 20)) {
       const nameMatch = block.match(/"name":"([^"]{3,160})"/);
       const slugMatch = block.match(/"slug":"([^"]{3,180})"/);
       const effMatch = block.match(/"effective":\{"min":([0-9.]+)/);
@@ -339,11 +405,9 @@ async function searchJioMart(
       const qty =
         (packLabel && parseQuantityFromText(packLabel)) ||
         parseQuantityFromText(title);
-      const imageUrl = mediaMatch
-        ? mediaMatch[1].replace(/\\u002F/g, "/")
-        : null;
+      const imageUrl = mediaMatch ? mediaMatch[1].replace(/\\u002F/g, "/") : null;
 
-      candidates.push({
+      ssrCandidates.push({
         title,
         pricePaise,
         mrpPaise: markedMatch ? rupeesToPaise(markedMatch[1]) : null,
@@ -353,7 +417,7 @@ async function searchJioMart(
         imageUrl,
       });
     }
-    return pickBestStoreOffer("jiomart", item, candidates);
+    return pickBestStoreOffer("jiomart", item, ssrCandidates);
   } catch {
     return { storeId: "jiomart", status: "not_found" };
   }

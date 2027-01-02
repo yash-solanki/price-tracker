@@ -224,11 +224,21 @@ const ACCESSORY_TRAP_WORDS = [
   "lotion",
   "face wash",
   "body wash",
+  "sheet mask",
   "mask",
   "masala",
   "chips",
   "noodle",
   "powder",
+  "seeds",
+  "seed",
+  "gardening",
+  "plant",
+  "sapling",
+  "skin",
+  "facial",
+  "dehydrated",
+  "chowmein",
 ];
 
 /** Score candidate title + quantity relevance against user's grocery line item. */
