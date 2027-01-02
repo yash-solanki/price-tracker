@@ -1,5 +1,6 @@
 import { BookmarkX, ExternalLink, Pause, Play, Sparkles, Trash2 } from "lucide-react";
 import { formatInr } from "../api/client";
+import { withAmazonAffiliateTag } from "../utils/affiliate";
 import { useI18n } from "../i18n";
 import type { TrackedItemView } from "../types/api";
 import { PriceTag } from "./PriceTag";
@@ -259,7 +260,7 @@ export function TrackedList({
 
                 <div className="flex shrink-0 flex-wrap items-center gap-2">
                   <a
-                    href={product.url}
+                    href={withAmazonAffiliateTag(product.url)}
                     target="_blank"
                     rel="noreferrer"
                     className="tap-target flex w-12 items-center justify-center border"

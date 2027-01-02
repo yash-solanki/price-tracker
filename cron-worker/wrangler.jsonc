@@ -1,0 +1,18 @@
+{
+  "$schema": "https://developers.cloudflare.com/workers/wrangler/configuration/schema.json",
+  "name": "sahidaam-cron",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-17",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "triggers": {
+    "crons": ["30 3,15 * * *"]
+  },
+  "vars": {
+    "API_BASE_URL": "https://price-tracker-api-wist.onrender.com"
+  }
+}

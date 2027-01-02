@@ -923,4 +923,41 @@ mod tests {
         .expect("should select 2.27kg over sachets");
         assert_eq!(picked.price_paise, 1_059_900);
     }
+
+    #[test]
+    fn amazon_affiliate_url_adds_tag_and_preserves_existing_params() {
+        use crate::domain::ports::PriceAlertEmail;
+        use crate::domain::tracking::TargetMode;
+        use crate::infrastructure::amazon_affiliate_url;
+        use crate::infrastructure::email::build_alert_text;
+
+        assert_eq!(
+            amazon_affiliate_url("https://www.amazon.in/dp/B0DL9T1PMQ"),
+            "https://www.amazon.in/dp/B0DL9T1PMQ?tag=sahidaam21-21"
+        );
+        assert_eq!(
+            amazon_affiliate_url("https://www.amazon.in/dp/B0DL9T1PMQ?psc=1&th=1"),
+            "https://www.amazon.in/dp/B0DL9T1PMQ?psc=1&th=1&tag=sahidaam21-21"
+        );
+        assert_eq!(
+            amazon_affiliate_url("https://www.amazon.in/dp/B0DL9T1PMQ?tag=other-21&psc=1"),
+            "https://www.amazon.in/dp/B0DL9T1PMQ?psc=1&tag=sahidaam21-21"
+        );
+        assert_eq!(
+            amazon_affiliate_url("https://www.flipkart.com/item/p/123?pid=XYZ"),
+            "https://www.flipkart.com/item/p/123?pid=XYZ"
+        );
+
+        let (_sub, body) = build_alert_text(&PriceAlertEmail {
+            to_email: "test@example.com".into(),
+            product_title: "Whey Protein".into(),
+            product_url: "https://www.amazon.in/dp/B0DL9T1PMQ".into(),
+            site_name: "Amazon.in".into(),
+            current_price_paise: 500_000,
+            reference_price_paise: Some(550_000),
+            target_mode: TargetMode::ExactPrice,
+            upcoming_sales: Vec::new(),
+        });
+        assert!(body.contains("https://www.amazon.in/dp/B0DL9T1PMQ?tag=sahidaam21-21"));
+    }
 }

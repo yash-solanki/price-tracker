@@ -5,6 +5,7 @@ import type {
   GrocerySuggestion,
   QuickCommerceLink,
 } from "../types/grocery";
+import { withAmazonAffiliateTag } from "./affiliate.ts";
 import {
   computeUnitPricePaise,
   parseQuantityFromText,
@@ -422,7 +423,7 @@ async function fetchAmazonCandidates(
         mrpPaise: null,
         packLabel: qty?.rawLabel || null,
         qty,
-        url: `https://www.amazon.in/dp/${asin}`,
+        url: withAmazonAffiliateTag(`https://www.amazon.in/dp/${asin}`),
         imageUrl: imgMatch?.[1] || null,
       });
     }

@@ -1,5 +1,6 @@
 import { CheckCircle2, ExternalLink, Store } from "lucide-react";
 import { formatInr } from "../api/client";
+import { withAmazonAffiliateTag } from "../utils/affiliate";
 import { useI18n } from "../i18n";
 import type { CrossStoreOffer } from "../types/api";
 import {
@@ -363,7 +364,7 @@ export function CrossStoreOffers({
                       )}
                     </div>
                     <a
-                      href={offer.url}
+                      href={withAmazonAffiliateTag(offer.url)}
                       target="_blank"
                       rel="noreferrer"
                       className="tap-target inline-flex items-center gap-1.5 px-3.5 text-xs font-bold"

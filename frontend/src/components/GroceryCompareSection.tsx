@@ -28,6 +28,7 @@ import {
   STORE_FEE_POLICIES,
   type BaseUnit,
 } from "../utils/groceryMath";
+import { withAmazonAffiliateTag } from "../utils/affiliate";
 import { PriceTag } from "./PriceTag";
 
 const DEFAULT_BASKET: GroceryBasketItem[] = [
@@ -1106,7 +1107,7 @@ export function GroceryCompareSection() {
                                 </div>
                                 {offer.url && (
                                   <a
-                                    href={offer.url}
+                                    href={withAmazonAffiliateTag(offer.url)}
                                     target="_blank"
                                     rel="noreferrer"
                                     aria-label={`Open on ${storeLabel}`}

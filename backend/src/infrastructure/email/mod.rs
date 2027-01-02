@@ -2,6 +2,7 @@ pub mod console;
 pub mod resend;
 
 use crate::domain::ports::PriceAlertEmail;
+use crate::infrastructure::amazon_affiliate_url;
 
 pub fn format_inr(paise: i64) -> String {
     let rupees = (paise + 50) / 100;
@@ -36,9 +37,10 @@ pub fn build_alert_text(alert: &PriceAlertEmail) -> (String, String) {
         .map(|p| format!("Target/Reference: {}\n", format_inr(p)))
         .unwrap_or_default();
 
+    let outbound_url = amazon_affiliate_url(&alert.product_url);
     let body = format!(
         "Good news!\n\nProduct: {}\nSite: {}\nCurrent Price: {}\n{}\nLink: {}{}\n\nHappy saving!\nSahiDaam Price Tracker",
-        alert.product_title, alert.site_name, current, ref_line, alert.product_url, sale_note
+        alert.product_title, alert.site_name, current, ref_line, outbound_url, sale_note
     );
     (subject, body)
 }
