@@ -120,6 +120,35 @@ pub struct PriceStats {
     pub verdict: DiscountVerdict,
 }
 
+/// Outcome of searching another store for the same product.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum StoreOfferStatus {
+    Found {
+        title: String,
+        price_paise: i64,
+        url: String,
+        image_url: Option<String>,
+        in_stock: bool,
+    },
+    Blocked {
+        reason: String,
+        search_url: String,
+    },
+    NoMatch {
+        search_url: String,
+    },
+}
+
+/// Cross-store price comparison entry for a single marketplace.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CrossStoreOffer {
+    pub site_id: String,
+    pub site_name: String,
+    #[serde(flatten)]
+    pub offer: StoreOfferStatus,
+}
+
 /// Computes all-time, 3-month, 6-month extrema and a Real/Fake discount verdict.
 pub fn compute_price_stats(
     current_paise: Option<i64>,

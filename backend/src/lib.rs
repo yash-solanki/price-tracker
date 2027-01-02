@@ -16,7 +16,7 @@ use application::product_service::ProductService;
 use application::sales_service::SalesService;
 use application::tracking_service::TrackingService;
 use domain::ports::{
-    AuthRepository, EmailSender, ParserRegistry, ProductRepository, SalesRepository,
+    AuthRepository, EmailSender, ParserRegistry, ProductRepository, SalesRepository, StoreSearcher,
     TrackingRepository,
 };
 use infrastructure::email::console::ConsoleEmailSender;
@@ -25,6 +25,7 @@ use infrastructure::parsers::SiteParserRegistry;
 use infrastructure::persistence::memory::InMemoryStore;
 use infrastructure::persistence::postgres::PostgresStore;
 use infrastructure::sales_config::load_sales_events;
+use infrastructure::searchers::default_store_searchers;
 use presentation::state::{AppState, StorageMode};
 
 /// Builds the full application router and background checker service from environment variables.
@@ -105,6 +106,7 @@ pub async fn build_app_from_env() -> (Router, Arc<CheckerService>) {
         auth,
         sales_repo,
         email_sender,
+        default_store_searchers(),
         storage_mode,
         Duration::from_millis(delay_ms),
     )
@@ -118,6 +120,7 @@ pub fn build_app_with_deps(
     auth: Arc<dyn AuthRepository>,
     sales_repo: Arc<dyn SalesRepository>,
     email_sender: Arc<dyn EmailSender>,
+    searchers: Vec<Arc<dyn StoreSearcher>>,
     storage_mode: StorageMode,
     inter_request_delay: Duration,
 ) -> (Router, Arc<CheckerService>) {
@@ -133,6 +136,7 @@ pub fn build_app_with_deps(
         parsers.clone(),
         products.clone(),
         sales_service.clone(),
+        searchers,
     ));
     let tracking_service = Arc::new(TrackingService::new(
         tracks.clone(),
@@ -556,6 +560,7 @@ mod tests {
             mem.clone(),
             mem,
             spy_email,
+            vec![],
             StorageMode::InMemory,
             Duration::from_millis(0),
         );
@@ -649,5 +654,78 @@ mod tests {
         let sum3 = checker.run_check_cycle().await.unwrap();
         assert_eq!(sum3.alerts_sent, 0);
         assert_eq!(sent_alerts.lock().await.len(), 1);
+    }
+
+    #[test]
+    fn generic_parser_extracts_ktm_motorcycle_json_ld_and_opengraph() {
+        let ktm_html = r#"
+          <html><head>
+            <script type="application/ld+json">
+              {"@type":["Product","Motorcycle"],"name":"KTM 390 DUKE R","image":"https://ktm.com/390.png","offers":{"@type":"Offer","priceCurrency":"INR","price":"348674","availability":"https://schema.org/InStock"}}
+            </script>
+          </head><body></body></html>
+        "#;
+        match crate::infrastructure::parsers::generic::GenericWebParser::parse_html(200, ktm_html) {
+            ParseOutcome::Found(s) => {
+                assert_eq!(s.title, "KTM 390 DUKE R");
+                assert_eq!(s.price_paise, 34_867_400);
+            }
+            other => panic!("Expected Found, got {other:?}"),
+        }
+
+        let og_html = r#"
+          <html><head>
+            <meta property="og:title" content="Bajaj Mixer Grinder 750W" />
+            <meta property="product:price:amount" content="3,299" />
+            <meta property="product:price:currency" content="INR" />
+          </head><body></body></html>
+        "#;
+        match crate::infrastructure::parsers::generic::GenericWebParser::parse_html(200, og_html) {
+            ParseOutcome::Found(s) => assert_eq!(s.price_paise, 329_900),
+            other => panic!("Expected Found, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn parser_registry_accepts_any_public_site_and_blocks_ssrf() {
+        let reg = SiteParserRegistry::with_default_sites().unwrap();
+        let (parser, url, key) = reg
+            .resolve("https://www.ktm.com/en-in/models/naked/ktm-390-duke-r")
+            .unwrap();
+        assert_eq!(parser.info().id, "generic_web");
+        assert_eq!(parser.display_name_for(&url), "ktm.com");
+        assert_eq!(key, "web:ktm.com/en-in/models/naked/ktm-390-duke-r");
+
+        assert!(reg.resolve("http://127.0.0.1:8080/secret").is_err());
+        assert!(reg.resolve("http://localhost:3000/test").is_err());
+        assert!(reg.resolve("http://169.254.169.254/latest").is_err());
+    }
+
+    #[test]
+    fn query_matcher_matches_equivalent_units_and_rejects_mismatched_weights() {
+        use crate::infrastructure::searchers::query_matcher::{pick_best_candidate, SearchCandidate};
+
+        let target = "Optimum Nutrition Gold Standard 100% Whey Protein 4 Kg";
+        let candidates = vec![
+            SearchCandidate {
+                title: "Optimum Nutrition Gold Standard Whey Protein".into(),
+                price_paise: 631_900,
+                url: "https://nutrabay.com/1".into(),
+                image_url: None,
+                in_stock: true,
+                extra_match_text: "907g-double-rich-chocolate".into(),
+            },
+            SearchCandidate {
+                title: "Optimum Nutrition Gold Standard Whey Protein 4 kg".into(),
+                price_paise: 1_249_900,
+                url: "https://nutrabay.com/2".into(),
+                image_url: None,
+                in_stock: true,
+                extra_match_text: "4kg-double-rich-chocolate".into(),
+            },
+        ];
+
+        let picked = pick_best_candidate(target, candidates).expect("should match 4 kg");
+        assert_eq!(picked.price_paise, 1_249_900);
     }
 }

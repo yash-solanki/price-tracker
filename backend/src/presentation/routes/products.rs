@@ -4,6 +4,7 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::application::product_service::ProductDetailView;
+use crate::domain::product::CrossStoreOffer;
 use crate::presentation::error::ApiError;
 use crate::presentation::state::AppState;
 
@@ -34,4 +35,16 @@ pub async fn get_product(
         .await
         .map_err(ApiError)?;
     Ok(Json(detail))
+}
+
+pub async fn compare_product(
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+) -> Result<Json<Vec<CrossStoreOffer>>, ApiError> {
+    let offers = state
+        .product_service
+        .compare_product(id)
+        .await
+        .map_err(ApiError)?;
+    Ok(Json(offers))
 }

@@ -2,13 +2,15 @@ use std::sync::Arc;
 
 use chrono::{Duration, Utc};
 use serde::Serialize;
+use tokio::task::JoinSet;
 use uuid::Uuid;
 
 use crate::application::sales_service::{SalesService, DEFAULT_SALE_HINT_WINDOW_DAYS};
 use crate::domain::error::DomainError;
-use crate::domain::ports::{ParserRegistry, ProductRepository};
+use crate::domain::ports::{ParserRegistry, ProductRepository, StoreSearcher};
 use crate::domain::product::{
-    compute_price_stats, ParseOutcome, PricePoint, PriceStats, Product, SiteInfo,
+    compute_price_stats, CrossStoreOffer, ParseOutcome, PricePoint, PriceStats, Product, SiteInfo,
+    StoreOfferStatus,
 };
 use crate::domain::sale::SaleHint;
 
@@ -24,6 +26,7 @@ pub struct ProductService {
     parsers: Arc<dyn ParserRegistry>,
     products: Arc<dyn ProductRepository>,
     sales: Arc<SalesService>,
+    searchers: Vec<Arc<dyn StoreSearcher>>,
 }
 
 impl ProductService {
@@ -31,11 +34,13 @@ impl ProductService {
         parsers: Arc<dyn ParserRegistry>,
         products: Arc<dyn ProductRepository>,
         sales: Arc<SalesService>,
+        searchers: Vec<Arc<dyn StoreSearcher>>,
     ) -> Self {
         Self {
             parsers,
             products,
             sales,
+            searchers,
         }
     }
 
@@ -47,6 +52,7 @@ impl ProductService {
     pub async fn inspect_url(&self, raw_url: &str) -> Result<ProductDetailView, DomainError> {
         let (parser, parsed_url, canonical_key) = self.parsers.resolve(raw_url)?;
         let site_info = parser.info();
+        let display_name = parser.display_name_for(&parsed_url);
         let existing = self.products.find_by_canonical_key(&canonical_key).await?;
         let now = Utc::now();
 
@@ -58,7 +64,7 @@ impl ProductService {
                 let product = Product {
                     id: product_id,
                     site: site_info.id.clone(),
-                    site_name: site_info.display_name,
+                    site_name: display_name,
                     url: parsed_url.to_string(),
                     canonical_key,
                     title: snapshot.title,
@@ -97,7 +103,7 @@ impl ProductService {
                     self.products.upsert_product(prod).await?;
                 }
                 Err(DomainError::OutOfStock {
-                    site: site_info.display_name,
+                    site: display_name,
                     title,
                 })
             }
@@ -108,7 +114,7 @@ impl ProductService {
                     self.products.upsert_product(prod).await?;
                 }
                 Err(DomainError::SiteBlocked {
-                    site: site_info.display_name,
+                    site: display_name,
                     reason,
                 })
             }
@@ -119,7 +125,7 @@ impl ProductService {
                     self.products.upsert_product(prod).await?;
                 }
                 Err(DomainError::ParseError {
-                    site: site_info.display_name,
+                    site: display_name,
                     reason,
                 })
             }
@@ -133,6 +139,39 @@ impl ProductService {
             .await?
             .ok_or_else(|| DomainError::NotFound("Product not found".to_string()))?;
         self.build_detail_view(product).await
+    }
+
+    /// Searches other stores concurrently for matching listings of the same product.
+    pub async fn compare_product(&self, id: Uuid) -> Result<Vec<CrossStoreOffer>, DomainError> {
+        let product = self
+            .products
+            .find_by_id(id)
+            .await?
+            .ok_or_else(|| DomainError::NotFound("Product not found".to_string()))?;
+
+        let mut set = JoinSet::new();
+        for searcher in &self.searchers {
+            if searcher.site_id() == product.site {
+                continue;
+            }
+            let s = searcher.clone();
+            let title = product.title.clone();
+            set.spawn(async move { s.search_best_match(&title).await });
+        }
+
+        let mut offers = Vec::new();
+        while let Some(res) = set.join_next().await {
+            if let Ok(offer) = res {
+                offers.push(offer);
+            }
+        }
+
+        offers.sort_by_key(|o| match &o.offer {
+            StoreOfferStatus::Found { price_paise, .. } => (0, *price_paise),
+            StoreOfferStatus::Blocked { .. } => (1, i64::MAX),
+            StoreOfferStatus::NoMatch { .. } => (2, i64::MAX),
+        });
+        Ok(offers)
     }
 
     async fn build_detail_view(&self, product: Product) -> Result<ProductDetailView, DomainError> {

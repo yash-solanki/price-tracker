@@ -4,7 +4,7 @@ use url::Url;
 use uuid::Uuid;
 
 use super::error::DomainError;
-use super::product::{ParseOutcome, PricePoint, Product, SiteInfo};
+use super::product::{CrossStoreOffer, ParseOutcome, PricePoint, Product, SiteInfo};
 use super::sale::{SaleEvent, SaleHint};
 use super::tracking::{TargetMode, TrackedItem};
 use super::user::{OtpChallenge, Session, User};
@@ -13,9 +13,20 @@ use super::user::{OtpChallenge, Session, User};
 #[async_trait]
 pub trait SiteParser: Send + Sync {
     fn info(&self) -> SiteInfo;
+    fn display_name_for(&self, _url: &Url) -> String {
+        self.info().display_name
+    }
     fn matches(&self, url: &Url) -> bool;
     fn canonical_key(&self, url: &Url) -> Result<String, DomainError>;
     async fn fetch_and_parse(&self, url: &Url) -> ParseOutcome;
+}
+
+/// Cross-store searcher finding equivalent products on other marketplaces.
+#[async_trait]
+pub trait StoreSearcher: Send + Sync {
+    fn site_id(&self) -> &str;
+    fn site_name(&self) -> &str;
+    async fn search_best_match(&self, product_title: &str) -> CrossStoreOffer;
 }
 
 /// Resolves an arbitrary product link to its matching parser module.

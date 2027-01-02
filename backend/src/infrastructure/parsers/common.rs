@@ -102,13 +102,51 @@ fn find_product_recursive(val: &Value) -> Option<&Value> {
 }
 
 fn is_product_type(t: Option<&Value>) -> bool {
+    const TYPES: &[&str] = &[
+        "Product",
+        "ProductGroup",
+        "IndividualProduct",
+        "Motorcycle",
+        "Vehicle",
+        "Car",
+    ];
     match t {
-        Some(Value::String(s)) => s == "Product" || s == "ProductGroup",
+        Some(Value::String(s)) => TYPES.contains(&s.as_str()),
         Some(Value::Array(arr)) => arr
             .iter()
-            .any(|v| v.as_str().is_some_and(|s| s == "Product" || s == "ProductGroup")),
+            .any(|v| v.as_str().is_some_and(|s| TYPES.contains(&s))),
         _ => false,
     }
+}
+
+pub fn extract_meta_content(doc: &Html, key: &str) -> Option<String> {
+    let selectors = [
+        format!(r#"meta[property="{key}"]"#),
+        format!(r#"meta[name="{key}"]"#),
+    ];
+    for s in selectors {
+        if let Ok(sel) = Selector::parse(&s) {
+            if let Some(el) = doc.select(&sel).next() {
+                if let Some(c) = el.value().attr("content") {
+                    let trimmed = c.trim();
+                    if !trimmed.is_empty() {
+                        return Some(trimmed.to_string());
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+pub fn extract_itemprop_value(doc: &Html, prop: &str) -> Option<String> {
+    let sel = Selector::parse(&format!(r#"[itemprop="{prop}"]"#)).ok()?;
+    let el = doc.select(&sel).next()?;
+    if let Some(c) = el.value().attr("content").filter(|s| !s.trim().is_empty()) {
+        return Some(c.trim().to_string());
+    }
+    let txt = el.text().collect::<String>().trim().to_string();
+    (!txt.is_empty()).then_some(txt)
 }
 
 pub fn extract_next_data(doc: &Html) -> Option<Value> {
@@ -138,4 +176,12 @@ pub fn extract_json_ld_offer(product: &Value) -> Option<&Value> {
         Some(obj @ Value::Object(_)) => Some(obj),
         _ => None,
     }
+}
+
+pub fn extract_offer_price_paise(offer: &Value) -> Option<i64> {
+    offer
+        .get("price")
+        .or_else(|| offer.get("lowPrice"))
+        .or_else(|| offer.pointer("/priceSpecification/price"))
+        .and_then(json_price_to_paise)
 }
