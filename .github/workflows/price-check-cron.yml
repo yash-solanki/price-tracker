@@ -1,0 +1,37 @@
+name: Twice-Daily Price Check
+
+on:
+  schedule:
+    # 03:30 UTC & 15:30 UTC = 09:00 AM IST & 09:00 PM IST
+    - cron: "30 3,15 * * *"
+  workflow_dispatch:
+
+jobs:
+  run-price-check:
+    runs-on: ubuntu-latest
+    steps:
+      # Render free instances sleep when idle; warm /api/health before triggering the checker.
+      - name: Wake Render backend if sleeping
+        run: |
+          for i in 1 2 3 4; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 60 https://price-tracker-api-wist.onrender.com/api/health || echo "000")
+            echo "Health attempt $i -> HTTP $code"
+            if [ "$code" = "200" ]; then
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
+
+      - name: Trigger background price checker
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "CRON_SECRET repository secret is not set."
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error --max-time 120 \
+            -X POST \
+            -H "x-cron-secret: ${CRON_SECRET}" \
+            https://price-tracker-api-wist.onrender.com/api/checker/run
