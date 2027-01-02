@@ -5,7 +5,7 @@ use url::Url;
 
 use crate::domain::error::DomainError;
 use crate::domain::ports::SiteParser;
-use crate::domain::product::{ParseOutcome, ProductSnapshot, SiteInfo};
+use crate::domain::product::{ParseOutcome, ProductSnapshot, ProductVariant, SiteInfo};
 use crate::infrastructure::http_client::{fetch_text, host_matches};
 use crate::infrastructure::parsers::common::{
     extract_json_ld_blocks, extract_json_ld_image, extract_next_data, find_json_ld_product,
@@ -84,7 +84,10 @@ impl NutrabayParser {
 
         match (title, price_paise) {
             (Some(t), Some(p)) => match ProductSnapshot::validated(t, image_url, p, "INR".into()) {
-                Ok(snap) => ParseOutcome::Found(snap),
+                Ok(snap) => {
+                    let variants = extract_nutrabay_variants(&next_data, variant);
+                    ParseOutcome::Found(snap.with_variants(variants))
+                }
                 Err(reason) => ParseOutcome::ParseError { reason },
             },
             _ => ParseOutcome::ParseError {
@@ -137,4 +140,52 @@ impl SiteParser for NutrabayParser {
             Err(reason) => ParseOutcome::ParseError { reason },
         }
     }
+}
+
+fn extract_nutrabay_variants(
+    next_data: &serde_json::Value,
+    selected_variant: &serde_json::Value,
+) -> Vec<ProductVariant> {
+    let selected_vid = selected_variant
+        .get("id")
+        .or_else(|| selected_variant.get("variant_id"))
+        .and_then(|v| v.as_i64());
+    let Some(arr) = next_data
+        .pointer("/props/pageProps/initialState/parentProduct/getProductRange/data/data")
+        .and_then(|v| v.as_array())
+    else {
+        return Vec::new();
+    };
+
+    let mut out = Vec::new();
+    for item in arr.iter().take(20) {
+        let label = item
+            .get("display_value")
+            .or_else(|| item.get("name"))
+            .and_then(|v| v.as_str())
+            .map(|s| s.trim().to_string());
+        let Some(lbl) = label.filter(|s| !s.is_empty()) else {
+            continue;
+        };
+        let price_paise = item
+            .get("discounted_price")
+            .and_then(json_price_to_paise)
+            .or_else(|| item.get("price").and_then(json_price_to_paise));
+        let pid = item.get("pid").and_then(|v| v.as_i64());
+        let vid = item.get("vid").and_then(|v| v.as_i64());
+        let slug = item.get("slug").and_then(|v| v.as_str());
+        let url = match (slug, pid, vid) {
+            (Some(s), Some(p), Some(v)) => Some(format!("https://nutrabay.com/product/{s}/?pId={p}&vId={v}")),
+            _ => None,
+        };
+        let in_stock = item.get("stock_status").and_then(|v| v.as_bool());
+        out.push(ProductVariant {
+            label: lbl,
+            price_paise,
+            url,
+            in_stock,
+            is_selected: selected_vid.is_some() && vid == selected_vid,
+        });
+    }
+    out
 }

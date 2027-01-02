@@ -10,6 +10,16 @@ pub struct SiteInfo {
     pub domains: Vec<String>,
 }
 
+/// Variant option (e.g., car trim, storage size, flavor/pack weight, color).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ProductVariant {
+    pub label: String,
+    pub price_paise: Option<i64>,
+    pub url: Option<String>,
+    pub in_stock: Option<bool>,
+    pub is_selected: bool,
+}
+
 /// Generic online product tracked across any category (electronics, supplements, apparel, vehicles, groceries).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Product {
@@ -25,6 +35,8 @@ pub struct Product {
     pub current_price_paise: Option<i64>,
     pub currency: String,
     pub in_stock: bool,
+    #[serde(default)]
+    pub variants: Vec<ProductVariant>,
     pub last_checked_at: Option<DateTime<Utc>>,
     pub last_error: Option<String>,
     pub created_at: DateTime<Utc>,
@@ -38,6 +50,8 @@ pub struct ProductSnapshot {
     pub image_url: Option<String>,
     pub price_paise: i64,
     pub currency: String,
+    #[serde(default)]
+    pub variants: Vec<ProductVariant>,
 }
 
 impl ProductSnapshot {
@@ -61,6 +75,7 @@ impl ProductSnapshot {
             image_url: image_url.filter(|s| !s.trim().is_empty()),
             price_paise,
             currency,
+            variants: Vec::new(),
         })
     }
 
@@ -69,6 +84,12 @@ impl ProductSnapshot {
         self.quantity = quantity
             .map(|q| q.trim().to_string())
             .filter(|q| !q.is_empty());
+        self
+    }
+
+    /// Attaches verified product variants (trims, weights, storage sizes, colors).
+    pub fn with_variants(mut self, variants: Vec<ProductVariant>) -> Self {
+        self.variants = variants;
         self
     }
 }

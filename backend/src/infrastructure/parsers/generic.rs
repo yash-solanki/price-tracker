@@ -5,7 +5,7 @@ use url::Url;
 
 use crate::domain::error::DomainError;
 use crate::domain::ports::SiteParser;
-use crate::domain::product::{ParseOutcome, ProductSnapshot, SiteInfo};
+use crate::domain::product::{ParseOutcome, ProductSnapshot, ProductVariant, SiteInfo};
 use crate::infrastructure::http_client::fetch_text;
 use crate::infrastructure::parsers::common::{
     extract_itemprop_value, extract_json_ld_blocks, extract_json_ld_image,
@@ -72,8 +72,9 @@ impl GenericWebParser {
 
                 if currency == "INR" {
                     if let (Some(t), Some(p)) = (title.clone(), extract_offer_price_paise(offer)) {
+                        let variants = extract_json_ld_variants(product);
                         if let Ok(snap) = ProductSnapshot::validated(t, image_url.clone(), p, "INR".into()) {
-                            return ParseOutcome::Found(snap);
+                            return ParseOutcome::Found(snap.with_variants(variants));
                         }
                     }
                 }
@@ -153,4 +154,63 @@ fn select_title_tag(doc: &Html) -> Option<String> {
     let raw = doc.select(&sel).next()?.text().collect::<String>();
     let clean = raw.trim().to_string();
     (!clean.is_empty()).then_some(clean)
+}
+
+fn extract_json_ld_variants(product: &serde_json::Value) -> Vec<ProductVariant> {
+    let mut out = Vec::new();
+    if let Some(arr) = product.get("hasVariant").and_then(|v| v.as_array()) {
+        for item in arr.iter().take(40) {
+            let url = item
+                .get("url")
+                .and_then(|v| v.as_str())
+                .map(|s| s.trim().to_string());
+            let label = item
+                .get("name")
+                .and_then(|v| v.as_str())
+                .map(|s| s.trim().to_string())
+                .or_else(|| {
+                    url.as_deref().and_then(|u| {
+                        u.trim_end_matches('/')
+                            .rsplit('/')
+                            .next()
+                            .filter(|s| !s.is_empty())
+                            .map(|s| s.replace('-', " "))
+                    })
+                });
+            let Some(lbl) = label.filter(|s| !s.is_empty()) else {
+                continue;
+            };
+            let offer = extract_json_ld_offer(item);
+            let price_paise = offer.and_then(extract_offer_price_paise);
+            let in_stock = offer
+                .and_then(|o| o.get("availability"))
+                .and_then(|a| a.as_str())
+                .map(|a| !a.to_ascii_lowercase().contains("outofstock"));
+
+            out.push(ProductVariant {
+                label: lbl,
+                price_paise,
+                url,
+                in_stock,
+                is_selected: false,
+            });
+        }
+    }
+
+    if out.is_empty() {
+        if let Some(colors) = product.get("color").and_then(|v| v.as_array()) {
+            for c in colors.iter().take(12) {
+                if let Some(s) = c.as_str().map(|s| s.trim()).filter(|s| !s.is_empty()) {
+                    out.push(ProductVariant {
+                        label: s.to_string(),
+                        price_paise: None,
+                        url: None,
+                        in_stock: None,
+                        is_selected: false,
+                    });
+                }
+            }
+        }
+    }
+    out
 }

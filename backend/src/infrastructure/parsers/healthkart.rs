@@ -5,7 +5,7 @@ use url::Url;
 
 use crate::domain::error::DomainError;
 use crate::domain::ports::SiteParser;
-use crate::domain::product::{ParseOutcome, ProductSnapshot, SiteInfo};
+use crate::domain::product::{ParseOutcome, ProductSnapshot, ProductVariant, SiteInfo};
 use crate::infrastructure::http_client::{fetch_text, host_matches};
 use crate::infrastructure::parsers::common::{
     extract_json_ld_blocks, extract_json_ld_image, extract_json_ld_offer, extract_next_data,
@@ -62,8 +62,9 @@ impl HealthKartParser {
                     title,
                     results.get("offer_pr").and_then(json_price_to_paise),
                 ) {
+                    let variants = extract_hk_variants(results);
                     if let Ok(snap) = ProductSnapshot::validated(t, image_url, price_paise, "INR".into()) {
-                        return ParseOutcome::Found(snap);
+                        return ParseOutcome::Found(snap.with_variants(variants));
                     }
                 }
             }
@@ -142,4 +143,43 @@ impl SiteParser for HealthKartParser {
             Err(reason) => ParseOutcome::ParseError { reason },
         }
     }
+}
+
+fn extract_hk_variants(results: &serde_json::Value) -> Vec<ProductVariant> {
+    let selected_id = results.get("id").and_then(|v| v.as_i64());
+    let base_frag = results
+        .get("urlFragment")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let Some(map) = results.get("availVar").and_then(|v| v.as_object()) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for (raw_key, val) in map.iter().take(20) {
+        let label = raw_key
+            .split(';')
+            .filter_map(|part| part.split(':').nth(1))
+            .map(|s| s.trim())
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join(" • ");
+        if label.is_empty() {
+            continue;
+        }
+        let sv_id = val.get("sv_id").and_then(|v| v.as_i64());
+        let price_paise = val.get("offer_pr").and_then(json_price_to_paise);
+        let oos = val.get("oos").and_then(|v| v.as_bool()).unwrap_or(false);
+        let url = match (sv_id, base_frag.is_empty()) {
+            (Some(id), false) => Some(format!("https://www.healthkart.com/sv{base_frag}?navKey=VRNT-{id}")),
+            _ => None,
+        };
+        out.push(ProductVariant {
+            label,
+            price_paise,
+            url,
+            in_stock: Some(!oos),
+            is_selected: selected_id.is_some() && sv_id == selected_id,
+        });
+    }
+    out
 }

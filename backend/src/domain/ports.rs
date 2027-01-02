@@ -26,6 +26,9 @@ pub trait SiteParser: Send + Sync {
 pub trait StoreSearcher: Send + Sync {
     fn site_id(&self) -> &str;
     fn site_name(&self) -> &str;
+    fn is_relevant_for(&self, _product: &Product) -> bool {
+        true
+    }
     async fn search_best_match(&self, product_title: &str) -> CrossStoreOffer;
 }
 

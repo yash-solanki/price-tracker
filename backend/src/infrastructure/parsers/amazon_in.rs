@@ -5,7 +5,7 @@ use url::Url;
 
 use crate::domain::error::DomainError;
 use crate::domain::ports::SiteParser;
-use crate::domain::product::{ParseOutcome, ProductSnapshot, SiteInfo};
+use crate::domain::product::{ParseOutcome, ProductSnapshot, ProductVariant, SiteInfo};
 use crate::infrastructure::http_client::{fetch_text, host_matches};
 use crate::infrastructure::parsers::common::parse_rupees_to_paise;
 
@@ -69,7 +69,10 @@ impl AmazonInParser {
 
         match (title, price_paise) {
             (Some(t), Some(p)) => match ProductSnapshot::validated(t, image_url, p, "INR".into()) {
-                Ok(snap) => ParseOutcome::Found(snap),
+                Ok(snap) => {
+                    let variants = extract_amazon_variants(html, p);
+                    ParseOutcome::Found(snap.with_variants(variants))
+                }
                 Err(reason) => ParseOutcome::ParseError { reason },
             },
             _ => ParseOutcome::ParseError {
@@ -160,4 +163,54 @@ fn extract_amazon_image(doc: &Html, html: &str) -> Option<String> {
         }
     }
     None
+}
+
+fn extract_amazon_variants(html: &str, current_price_paise: i64) -> Vec<ProductVariant> {
+    let current_asin = html
+        .split("\"currentAsin\":\"")
+        .nth(1)
+        .and_then(|s| s.split('"').next())
+        .map(|s| s.to_string());
+
+    let Some(after) = html.split("\"dimensionValuesDisplayData\"").nth(1) else {
+        return Vec::new();
+    };
+    let Some(start) = after.find('{') else {
+        return Vec::new();
+    };
+    let slice = &after[start..];
+    let Some(end) = slice.find('}') else {
+        return Vec::new();
+    };
+    let Ok(serde_json::Value::Object(map)) = serde_json::from_str::<serde_json::Value>(&slice[..=end]) else {
+        return Vec::new();
+    };
+
+    let mut out = Vec::new();
+    for (asin, vals) in map.into_iter().take(20) {
+        let Some(arr) = vals.as_array() else {
+            continue;
+        };
+        let label: Vec<String> = arr
+            .iter()
+            .filter_map(|v| v.as_str().map(|s| s.trim().to_string()))
+            .filter(|s| !s.is_empty())
+            .collect();
+        if label.is_empty() {
+            continue;
+        }
+        let is_selected = current_asin.as_deref() == Some(asin.as_str());
+        out.push(ProductVariant {
+            label: label.join(" • "),
+            price_paise: if is_selected {
+                Some(current_price_paise)
+            } else {
+                None
+            },
+            url: Some(format!("https://www.amazon.in/dp/{asin}")),
+            in_stock: None,
+            is_selected,
+        });
+    }
+    out
 }

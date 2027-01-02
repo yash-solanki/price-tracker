@@ -7,7 +7,7 @@ use crate::domain::error::DomainError;
 use crate::domain::ports::{
     AuthRepository, ProductRepository, SalesRepository, TrackingRepository,
 };
-use crate::domain::product::{PricePoint, Product};
+use crate::domain::product::{PricePoint, Product, ProductVariant};
 use crate::domain::sale::SaleEvent;
 use crate::domain::tracking::{TargetMode, TrackedItem};
 use crate::domain::user::{OtpChallenge, Session, User};
@@ -83,6 +83,12 @@ fn db_err(e: sqlx::Error) -> DomainError {
 }
 
 fn row_to_product(row: &sqlx::postgres::PgRow) -> Product {
+    let variants: Vec<ProductVariant> = row
+        .try_get::<serde_json::Value, _>("variants")
+        .ok()
+        .and_then(|v| serde_json::from_value(v).ok())
+        .unwrap_or_default();
+
     Product {
         id: row.get("id"),
         site: row.get("site"),
@@ -95,6 +101,7 @@ fn row_to_product(row: &sqlx::postgres::PgRow) -> Product {
         current_price_paise: row.get("current_price_paise"),
         currency: row.get("currency"),
         in_stock: row.get("in_stock"),
+        variants,
         last_checked_at: row.get("last_checked_at"),
         last_error: row.get("last_error"),
         created_at: row.get("created_at"),
@@ -144,10 +151,12 @@ impl ProductRepository for PostgresStore {
     }
 
     async fn upsert_product(&self, product: Product) -> Result<Product, DomainError> {
+        let variants_json = serde_json::to_value(&product.variants)
+            .unwrap_or_else(|_| serde_json::json!([]));
         let row = sqlx::query(
             r#"INSERT INTO products
-               (id, site, site_name, url, canonical_key, title, quantity, image_url, current_price_paise, currency, in_stock, last_checked_at, last_error, created_at)
-               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+               (id, site, site_name, url, canonical_key, title, quantity, image_url, current_price_paise, currency, in_stock, variants, last_checked_at, last_error, created_at)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
                ON CONFLICT (canonical_key) DO UPDATE SET
                  url = EXCLUDED.url,
                  title = EXCLUDED.title,
@@ -155,6 +164,7 @@ impl ProductRepository for PostgresStore {
                  image_url = COALESCE(EXCLUDED.image_url, products.image_url),
                  current_price_paise = COALESCE(EXCLUDED.current_price_paise, products.current_price_paise),
                  in_stock = EXCLUDED.in_stock,
+                 variants = CASE WHEN jsonb_array_length(EXCLUDED.variants) > 0 THEN EXCLUDED.variants ELSE products.variants END,
                  last_checked_at = EXCLUDED.last_checked_at,
                  last_error = EXCLUDED.last_error
                RETURNING *"#,
@@ -170,6 +180,7 @@ impl ProductRepository for PostgresStore {
         .bind(product.current_price_paise)
         .bind(&product.currency)
         .bind(product.in_stock)
+        .bind(variants_json)
         .bind(product.last_checked_at)
         .bind(&product.last_error)
         .bind(product.created_at)

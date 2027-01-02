@@ -29,12 +29,14 @@ CREATE TABLE IF NOT EXISTS products (
     current_price_paise BIGINT,
     currency TEXT NOT NULL DEFAULT 'INR',
     in_stock BOOLEAN NOT NULL DEFAULT TRUE,
+    variants JSONB NOT NULL DEFAULT '[]'::jsonb,
     last_checked_at TIMESTAMPTZ,
     last_error TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 ALTER TABLE products ADD COLUMN IF NOT EXISTS quantity TEXT;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS variants JSONB NOT NULL DEFAULT '[]'::jsonb;
 
 CREATE TABLE IF NOT EXISTS price_history (
     id UUID PRIMARY KEY,
