@@ -239,7 +239,31 @@ const ACCESSORY_TRAP_WORDS = [
   "facial",
   "dehydrated",
   "chowmein",
+  "fried",
+  "bowl",
+  "set",
+  "almond",
+  "peanut",
+  "cashew",
+  "cookware",
 ];
+
+const KNOWN_GROCERY_BRANDS = new Set([
+  "amul",
+  "tata",
+  "aashirvaad",
+  "fortune",
+  "maggi",
+  "nestle",
+  "britannia",
+  "saffola",
+  "kissan",
+  "mother",
+  "surf",
+  "tide",
+  "dettol",
+  "colgate",
+]);
 
 /** Score candidate title + quantity relevance against user's grocery line item. */
 export function scoreGroceryCandidate(
@@ -260,6 +284,13 @@ export function scoreGroceryCandidate(
   // Reject mismatch traps such as "Milk Chocolate" when searching "Milk".
   for (const trap of ACCESSORY_TRAP_WORDS) {
     if (cLower.includes(trap) && !query.toLowerCase().includes(trap)) {
+      return -1;
+    }
+  }
+
+  // Enforce requested brand match (prevents "Amul Butter" matching "Almond Butter").
+  if (qTokens.length >= 2 && KNOWN_GROCERY_BRANDS.has(qTokens[0])) {
+    if (!cTokens.some((ct) => ct === qTokens[0])) {
       return -1;
     }
   }

@@ -31,9 +31,33 @@ const STOPWORDS: &[&str] = &[
     "to", "from", "at", "by", "or",
 ];
 
+/// Expands well-known product shorthand (such as "ON" -> "Optimum Nutrition") before searching/matching.
+pub fn expand_query_shorthand(text: &str) -> String {
+    let lower_all = text.to_ascii_lowercase();
+    let is_nutrition_context = [
+        "whey", "protein", "creatine", "bcaa", "eaa", "casein", "isolate", "gold", "standard",
+        "gainer", "amino", "glutamine",
+    ]
+    .iter()
+    .any(|kw| lower_all.contains(kw));
+
+    let mut out = Vec::new();
+    for token in text.split_whitespace() {
+        let bare = token.trim_matches(|c: char| !c.is_alphanumeric());
+        if bare == "ON" || (bare.eq_ignore_ascii_case("on") && is_nutrition_context) {
+            out.push("Optimum".to_string());
+            out.push("Nutrition".to_string());
+        } else {
+            out.push(token.to_string());
+        }
+    }
+    out.join(" ")
+}
+
 /// Condenses noisy marketplace titles into a clean brand + model + pack-size search query.
 pub fn build_search_query(title: &str) -> String {
-    let cleaned: String = title
+    let expanded = expand_query_shorthand(title);
+    let cleaned: String = expanded
         .chars()
         .map(|c| {
             if c.is_alphanumeric() || c == '-' || c == '.' || c.is_whitespace() {
@@ -149,26 +173,18 @@ fn meaningful_tokens(text: &str) -> HashSet<String> {
         .collect()
 }
 
-fn expand_alias_tokens(tokens: &mut HashSet<String>) {
-    // Expand common Indian nutrition shorthand so "ON whey" matches "Optimum Nutrition Whey".
-    if tokens.contains("on") {
-        tokens.insert("optimum".to_string());
-        tokens.insert("nutrition".to_string());
-    }
-}
-
 /// Picks the highest-scoring compatible product match and rejects wrong pack sizes or unrelated items.
 pub fn pick_best_candidate(
     target_title: &str,
     candidates: Vec<SearchCandidate>,
 ) -> Option<SearchCandidate> {
-    let mut target_tokens = meaningful_tokens(target_title);
+    let normalized_target = expand_query_shorthand(target_title);
+    let target_tokens = meaningful_tokens(&normalized_target);
     if target_tokens.is_empty() {
         return None;
     }
     let raw_token_count = target_tokens.len();
-    expand_alias_tokens(&mut target_tokens);
-    let target_units = extract_units(target_title);
+    let target_units = extract_units(&normalized_target);
 
     let mut best: Option<(i32, SearchCandidate)> = None;
     for cand in candidates {

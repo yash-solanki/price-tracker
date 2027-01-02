@@ -48,12 +48,32 @@ const STOPWORDS = new Set([
   "by", "or",
 ]);
 
+function expandShorthand(raw: string): string {
+  const lower = raw.toLowerCase();
+  const isNutrition = [
+    "whey", "protein", "creatine", "bcaa", "eaa", "casein", "isolate", "gold",
+    "standard", "gainer", "amino", "glutamine",
+  ].some((kw) => lower.includes(kw));
+
+  return raw
+    .split(/\s+/)
+    .flatMap((tok) => {
+      const bare = tok.replace(/[^a-zA-Z0-9]/g, "");
+      if (bare === "ON" || (bare.toLowerCase() === "on" && isNutrition)) {
+        return ["Optimum", "Nutrition"];
+      }
+      return [tok];
+    })
+    .join(" ");
+}
+
 function buildQuery(raw: string): string {
-  const tokens = raw
+  const expanded = expandShorthand(raw);
+  const tokens = expanded
     .replace(/[^a-zA-Z0-9.\s-]/g, " ")
     .split(/\s+/)
     .filter((w) => w && !STOPWORDS.has(w.toLowerCase()));
-  return (tokens.length > 0 ? tokens : raw.split(/\s+/)).slice(0, 7).join(" ");
+  return (tokens.length > 0 ? tokens : expanded.split(/\s+/)).slice(0, 7).join(" ");
 }
 
 function tokenize(text: string): Set<string> {
@@ -85,14 +105,11 @@ function unitsCompatible(a: ParsedQuantity | null, b: ParsedQuantity | null): bo
 }
 
 function pickBest(query: string, candidates: Candidate[]): Candidate | null {
-  const targetTokens = tokenize(query);
+  const expanded = expandShorthand(query);
+  const targetTokens = tokenize(expanded);
   const rawLen = targetTokens.size;
   if (rawLen === 0) return null;
-  if (targetTokens.has("on")) {
-    targetTokens.add("optimum");
-    targetTokens.add("nutrition");
-  }
-  const targetUnit = parseQuantityFromText(query);
+  const targetUnit = parseQuantityFromText(expanded);
 
   let best: { score: number; cand: Candidate } | null = null;
   for (const cand of candidates) {
