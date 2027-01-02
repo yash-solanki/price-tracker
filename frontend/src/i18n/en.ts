@@ -86,7 +86,7 @@ export const en = {
 
   compareTitle: "Compare Across Other Stores",
   compareSubtitle: "Live search across Indian stores for matching variants.",
-  compareLoading: "Checking prices on Nutrabay, HealthKart, Croma, Amazon.in & Flipkart...",
+  compareLoading: "Checking prices across relevant stores...",
   compareCheapestBadge: "Cheapest",
   compareSaveBadge: "Save {amount}",
   compareHigherBadge: "+{amount} higher",
@@ -96,6 +96,12 @@ export const en = {
   compareSearchDirectBtn: "Search on {site}",
   compareOpenOfferBtn: "View Deal",
 
+  variantsTitle: "Available Variants",
+  variantsCount: "{count} options",
+  variantSelectedBadge: "Selected",
+  variantsShowAll: "Show all {count} variants",
+  variantsShowLess: "Show fewer variants",
+  variantClickHint: "Tap any variant to check its live price & track it.",
   targetCardTitle: "Set Price Drop Alert",
   targetModeExact: "Exact Target Price (₹)",
   targetMode3m: "Below 3-Month Lowest",

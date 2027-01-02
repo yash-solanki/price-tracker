@@ -86,7 +86,7 @@ export const hi: Record<TranslationKeys, string> = {
 
   compareTitle: "अन्य स्टोर्स पर कीमत तुलना",
   compareSubtitle: "मिलते-जुलते प्रोडक्ट के लिए भारतीय स्टोर्स पर लाइव खोज।",
-  compareLoading: "Nutrabay, HealthKart, Croma, Amazon.in और Flipkart पर कीमत देखी जा रही है...",
+  compareLoading: "संबंधित स्टोर्स पर कीमत देखी जा रही है...",
   compareCheapestBadge: "सबसे सस्ता",
   compareSaveBadge: "{amount} बचाएं",
   compareHigherBadge: "{amount} महंगा",
@@ -96,6 +96,12 @@ export const hi: Record<TranslationKeys, string> = {
   compareSearchDirectBtn: "{site} पर खोजें",
   compareOpenOfferBtn: "ऑफर देखें",
 
+  variantsTitle: "उपलब्ध वैरिएंट्स",
+  variantsCount: "{count} विकल्प",
+  variantSelectedBadge: "चुना हुआ",
+  variantsShowAll: "सभी {count} वैरिएंट्स देखें",
+  variantsShowLess: "कम वैरिएंट्स दिखाएं",
+  variantClickHint: "लाइव कीमत देखने और ट्रैक करने के लिए किसी भी वैरिएंट पर टैप करें।",
   targetCardTitle: "प्राइस ड्रॉप अलर्ट सेट करें",
   targetModeExact: "तय टारगेट कीमत (₹)",
   targetMode3m: "3 महीने के न्यूनतम से नीचे",

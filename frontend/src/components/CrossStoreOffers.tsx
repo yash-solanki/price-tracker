@@ -17,6 +17,10 @@ export function CrossStoreOffers({
 }: CrossStoreOffersProps) {
   const { t } = useI18n();
 
+  if (!loading && offers.length === 0) {
+    return null;
+  }
+
   const lowestFoundPaise = offers.reduce<number | null>((min, o) => {
     if (o.status !== "found") return min;
     if (min === null || o.price_paise < min) return o.price_paise;

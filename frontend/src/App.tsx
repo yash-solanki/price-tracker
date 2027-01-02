@@ -286,11 +286,13 @@ export function App() {
 
             {!inspectLoading && productDetail && (
               <ProductView
+                key={productDetail.product.id}
                 detail={productDetail}
                 isSignedIn={Boolean(token)}
                 savingTrack={savingTrack}
                 trackSaved={trackSaved}
                 onSaveTrack={handleSaveTrack}
+                onInspectUrl={handleInspect}
                 onRequireAuth={() => setAuthOpen(true)}
               />
             )}

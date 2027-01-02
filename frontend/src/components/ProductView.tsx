@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
-import { Bell, CheckCircle2, ExternalLink, Package } from "lucide-react";
+import { Bell, CheckCircle2, ExternalLink, Layers, Package } from "lucide-react";
 import { api, formatInr } from "../api/client";
 import { useI18n } from "../i18n";
 import type {
@@ -19,6 +19,7 @@ interface ProductViewProps {
   savingTrack: boolean;
   trackSaved: boolean;
   onSaveTrack: (mode: TargetMode, targetPricePaise: number | null) => Promise<void>;
+  onInspectUrl?: (url: string) => void;
   onRequireAuth: () => void;
 }
 
@@ -85,6 +86,7 @@ export function ProductView({
   savingTrack,
   trackSaved,
   onSaveTrack,
+  onInspectUrl,
   onRequireAuth,
 }: ProductViewProps) {
   const { t } = useI18n();
@@ -98,6 +100,7 @@ export function ProductView({
   const [targetRupees, setTargetRupees] = useState(String(suggestedRupees));
   const [compareOffers, setCompareOffers] = useState<CrossStoreOffer[]>([]);
   const [compareLoading, setCompareLoading] = useState(false);
+  const [showAllVariants, setShowAllVariants] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -305,6 +308,117 @@ export function ProductView({
             </div>
             <PriceHistoryChart history={history} targetPaise={chartTargetLine} />
           </div>
+
+          {product.variants && product.variants.length > 0 && (
+            <div
+              className="space-y-3 border p-4 sm:p-5"
+              style={{
+                backgroundColor: "var(--sd-surface-muted)",
+                borderColor: "var(--sd-border)",
+                borderRadius: "var(--sd-radius-lg)",
+              }}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Layers className="h-4 w-4" style={{ color: "var(--sd-brand)" }} />
+                  <div>
+                    <h3
+                      className="text-sm font-extrabold"
+                      style={{ color: "var(--sd-text)" }}
+                    >
+                      {t("variantsTitle")}
+                    </h3>
+                    <p className="text-xs" style={{ color: "var(--sd-text-muted)" }}>
+                      {t("variantClickHint")}
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className="px-2.5 py-0.5 text-[11px] font-bold"
+                  style={{
+                    backgroundColor: "var(--sd-brand-soft)",
+                    color: "var(--sd-brand-text)",
+                    borderRadius: "var(--sd-radius-sm)",
+                  }}
+                >
+                  {t("variantsCount", { count: String(product.variants.length) })}
+                </span>
+              </div>
+
+              <div className="grid gap-2 sm:grid-cols-2">
+                {(showAllVariants ? product.variants : product.variants.slice(0, 8)).map(
+                  (variant, idx) => {
+                    const clickable = Boolean(
+                      variant.url && onInspectUrl && !variant.is_selected
+                    );
+                    return (
+                      <button
+                        key={`${variant.label}-${idx}`}
+                        type="button"
+                        disabled={!clickable}
+                        onClick={() => {
+                          if (variant.url && onInspectUrl) {
+                            onInspectUrl(variant.url);
+                          }
+                        }}
+                        className="tap-target flex items-center justify-between gap-2 border px-3.5 py-2.5 text-left transition"
+                        style={{
+                          backgroundColor: variant.is_selected
+                            ? "var(--sd-brand-soft)"
+                            : "var(--sd-surface)",
+                          borderColor: variant.is_selected
+                            ? "var(--sd-brand)"
+                            : "var(--sd-border)",
+                          borderRadius: "var(--sd-radius-md)",
+                          cursor: clickable ? "pointer" : "default",
+                        }}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div
+                            className="truncate text-xs font-bold"
+                            style={{ color: "var(--sd-text)" }}
+                          >
+                            {variant.label}
+                          </div>
+                          {variant.is_selected && (
+                            <span
+                              className="mt-0.5 inline-block text-[11px] font-semibold"
+                              style={{ color: "var(--sd-brand-text)" }}
+                            >
+                              {t("variantSelectedBadge")}
+                            </span>
+                          )}
+                        </div>
+                        {variant.price_paise !== null && (
+                          <div className="shrink-0">
+                            <PriceTag paise={variant.price_paise} size="sm" />
+                          </div>
+                        )}
+                      </button>
+                    );
+                  }
+                )}
+              </div>
+
+              {product.variants.length > 8 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllVariants((prev) => !prev)}
+                  className="tap-target inline-flex items-center border px-3.5 text-xs font-bold transition"
+                  style={{
+                    backgroundColor: "var(--sd-surface)",
+                    borderColor: "var(--sd-border-strong)",
+                    color: "var(--sd-text)",
+                    borderRadius: "var(--sd-radius-md)",
+                  }}
+                >
+                  {showAllVariants
+                    ? t("variantsShowLess")
+                    : t("variantsShowAll", { count: String(product.variants.length) })}
+                </button>
+              )}
+            </div>
+          )}
 
           <CrossStoreOffers
             offers={compareOffers}

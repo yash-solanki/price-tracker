@@ -4,6 +4,14 @@ export interface SiteInfo {
   domains: string[];
 }
 
+export interface ProductVariant {
+  label: string;
+  price_paise: number | null;
+  url: string | null;
+  in_stock: boolean | null;
+  is_selected: boolean;
+}
+
 export interface Product {
   id: string;
   site: string;
@@ -16,6 +24,7 @@ export interface Product {
   current_price_paise: number | null;
   currency: string;
   in_stock: boolean;
+  variants: ProductVariant[];
   last_checked_at: string | null;
   last_error: string | null;
   created_at: string;
