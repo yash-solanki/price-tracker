@@ -15,7 +15,7 @@ use crate::infrastructure::parsers::common::{
 };
 use crate::infrastructure::parsers::generic::GenericWebParser;
 use crate::infrastructure::searchers::query_matcher::{
-    build_search_query, pick_best_candidate, SearchCandidate,
+    build_search_query, compute_pack_rate, pick_best_candidate, SearchCandidate,
 };
 
 pub fn default_store_searchers() -> Vec<Arc<dyn StoreSearcher>> {
@@ -70,13 +70,22 @@ fn wrap_candidates(
     candidates: Vec<SearchCandidate>,
 ) -> CrossStoreOffer {
     let offer = match pick_best_candidate(target_title, candidates) {
-        Some(c) => StoreOfferStatus::Found {
-            title: c.title,
-            price_paise: c.price_paise,
-            url: c.url,
-            image_url: c.image_url,
-            in_stock: c.in_stock,
-        },
+        Some(c) => {
+            let combined = format!("{} {}", c.title, c.extra_match_text);
+            let pack = compute_pack_rate(&combined, c.price_paise);
+            StoreOfferStatus::Found {
+                title: c.title,
+                price_paise: c.price_paise,
+                url: c.url,
+                image_url: c.image_url,
+                in_stock: c.in_stock,
+                quantity_label: pack.as_ref().map(|p| p.quantity_label.clone()),
+                unit_value: pack.as_ref().map(|p| p.unit_value),
+                unit_kind: pack.as_ref().map(|p| p.unit_kind.clone()),
+                rate_per_unit_paise: pack.as_ref().map(|p| p.rate_per_unit_paise),
+                rate_unit_label: pack.as_ref().map(|p| p.rate_unit_label.clone()),
+            }
+        }
         None => StoreOfferStatus::NoMatch { search_url },
     };
     CrossStoreOffer {
@@ -564,7 +573,7 @@ impl StoreSearcher for FlipkartSearcher {
                     url,
                     image_url,
                     in_stock: true,
-                    extra_match_text: String::new(),
+                    extra_match_text: card_text,
                 });
             }
         }
@@ -701,6 +710,11 @@ async fn probe_car_model_page(
             url: model_url.to_string(),
             image_url: snap.image_url,
             in_stock: true,
+            quantity_label: None,
+            unit_value: None,
+            unit_kind: None,
+            rate_per_unit_paise: None,
+            rate_unit_label: None,
         },
         _ => StoreOfferStatus::NoMatch {
             search_url: fallback_url,

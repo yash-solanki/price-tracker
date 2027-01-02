@@ -151,6 +151,16 @@ pub enum StoreOfferStatus {
         url: String,
         image_url: Option<String>,
         in_stock: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        quantity_label: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        unit_value: Option<i64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        unit_kind: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rate_per_unit_paise: Option<i64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rate_unit_label: Option<String>,
     },
     Blocked {
         reason: String,

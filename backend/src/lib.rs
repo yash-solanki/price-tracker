@@ -884,4 +884,43 @@ mod tests {
         .expect("should match ON shorthand to Optimum Nutrition Whey");
         assert_eq!(picked.price_paise, 319_900);
     }
+
+    #[test]
+    fn query_matcher_rejects_sachets_and_parses_nutrabay_slug_weights() {
+        use crate::infrastructure::searchers::query_matcher::{
+            compute_pack_rate, extract_units, pick_best_candidate, SearchCandidate,
+        };
+
+        let units = extract_units("optimum-nutrition-whey-227kg-double-rich-chocolate");
+        assert_eq!(units[0].value, 2270);
+
+        let pack = compute_pack_rate("ON Gold Standard 907g", 444_900).unwrap();
+        assert_eq!(pack.quantity_label, "907 g");
+        assert_eq!(pack.rate_unit_label, "kg");
+        assert!(pack.rate_per_unit_paise > 480_000 && pack.rate_per_unit_paise < 500_000);
+
+        let picked = pick_best_candidate(
+            "ON whey protein 2kg",
+            vec![
+                SearchCandidate {
+                    title: "Optimum Nutrition Whey".into(),
+                    price_paise: 99_900,
+                    url: "https://nutrabay.com/sachet".into(),
+                    image_url: None,
+                    in_stock: true,
+                    extra_match_text: "optimum-nutrition-5-sachets-double-rich".into(),
+                },
+                SearchCandidate {
+                    title: "Optimum Nutrition Whey".into(),
+                    price_paise: 1_059_900,
+                    url: "https://nutrabay.com/2kg".into(),
+                    image_url: None,
+                    in_stock: true,
+                    extra_match_text: "optimum-nutrition-227kg-double-rich".into(),
+                },
+            ],
+        )
+        .expect("should select 2.27kg over sachets");
+        assert_eq!(picked.price_paise, 1_059_900);
+    }
 }

@@ -87,7 +87,7 @@ pub fn build_search_query(title: &str) -> String {
     }
 }
 
-/// Extracts normalized pack weights/capacities (kg/g/lb, l/ml, gb/tb) to avoid mismatching 1 lb vs 4 kg tubs.
+/// Extracts normalized pack weights/capacities (kg/g/lb, l/ml, gb/tb) including dotless slug forms (227kg -> 2.27 kg).
 pub fn extract_units(text: &str) -> Vec<NormalizedUnit> {
     let normalized = text
         .to_ascii_lowercase()
@@ -98,24 +98,97 @@ pub fn extract_units(text: &str) -> Vec<NormalizedUnit> {
 
     for i in 0..tokens.len() {
         let tok = tokens[i].trim_matches(|c: char| !c.is_alphanumeric() && c != '.');
-        // Split inline unit like "907g", "4kg", "128gb", "2lb"
+        // Split inline unit like "907g", "4kg", "128gb", "2lb", or Nutrabay slug "227kg"/"17kg".
         if let Some((num_part, unit_part)) = split_num_unit(tok) {
-            if let Some(u) = to_unit(num_part, unit_part) {
+            let fixed = normalize_slug_decimal(tok, num_part, unit_part);
+            if let Some(u) = to_unit(fixed, unit_part) {
                 out.push(u);
                 continue;
             }
         }
-        // Or two-token "4 kg", "2 lb", "128 gb"
+        // Or two-token "4 kg", "2 lb", "128 gb", or slug "09 kg".
         if i + 1 < tokens.len() {
             if let Ok(num) = tok.parse::<f64>() {
                 let next = tokens[i + 1].trim_matches(|c: char| !c.is_alphabetic());
-                if let Some(u) = to_unit(num, next) {
+                let fixed = normalize_slug_decimal(tok, num, next);
+                if let Some(u) = to_unit(fixed, next) {
                     out.push(u);
                 }
             }
         }
     }
     out
+}
+
+fn normalize_slug_decimal(raw_tok: &str, num: f64, unit: &str) -> f64 {
+    if !matches!(unit, "kg" | "kgs") || raw_tok.contains('.') {
+        return num;
+    }
+    // Nutrabay slugs drop dots: "09 kg" -> 0.9 kg, "17kg" -> 1.7 kg, "227kg" -> 2.27 kg.
+    if raw_tok.starts_with('0') && num > 0.0 && num < 10.0 {
+        return num / 10.0;
+    }
+    if num >= 100.0 && num <= 999.0 {
+        return num / 100.0;
+    }
+    if num >= 11.0 && num <= 49.0 && !matches!(num as u64, 15 | 20 | 25 | 30 | 40) {
+        return num / 10.0;
+    }
+    num
+}
+
+#[derive(Debug, Clone)]
+pub struct PackRateInfo {
+    pub quantity_label: String,
+    pub unit_value: i64,
+    pub unit_kind: String,
+    pub rate_per_unit_paise: i64,
+    pub rate_unit_label: String,
+}
+
+/// Computes user-facing size label (e.g., "907 g", "2.27 kg") and per-kg / per-L rate in paise.
+pub fn compute_pack_rate(text: &str, price_paise: i64) -> Option<PackRateInfo> {
+    if price_paise <= 0 {
+        return None;
+    }
+    let units = extract_units(text);
+    let unit = units
+        .into_iter()
+        .find(|u| matches!(u.kind, UnitKind::Grams | UnitKind::Milliliters))?;
+    if unit.value == 0 {
+        return None;
+    }
+    let (unit_kind, rate_unit_label, quantity_label) = match unit.kind {
+        UnitKind::Grams => {
+            let lbl = if unit.value >= 1000 && unit.value % 1000 == 0 {
+                format!("{} kg", unit.value / 1000)
+            } else if unit.value >= 1000 {
+                format!("{:.2} kg", unit.value as f64 / 1000.0)
+            } else {
+                format!("{} g", unit.value)
+            };
+            ("g".to_string(), "kg".to_string(), lbl)
+        }
+        UnitKind::Milliliters => {
+            let lbl = if unit.value >= 1000 && unit.value % 1000 == 0 {
+                format!("{} L", unit.value / 1000)
+            } else if unit.value >= 1000 {
+                format!("{:.2} L", unit.value as f64 / 1000.0)
+            } else {
+                format!("{} ml", unit.value)
+            };
+            ("ml".to_string(), "L".to_string(), lbl)
+        }
+        UnitKind::Gigabytes => return None,
+    };
+    let rate_per_unit_paise = ((price_paise as i128 * 1000) / unit.value as i128) as i64;
+    Some(PackRateInfo {
+        quantity_label,
+        unit_value: unit.value as i64,
+        unit_kind,
+        rate_per_unit_paise,
+        rate_unit_label,
+    })
 }
 
 fn split_num_unit(tok: &str) -> Option<(f64, &str)> {
@@ -185,6 +258,11 @@ pub fn pick_best_candidate(
     }
     let raw_token_count = target_tokens.len();
     let target_units = extract_units(&normalized_target);
+    let target_lower = normalized_target.to_ascii_lowercase();
+    let wants_sachet = target_lower.contains("sachet") || target_lower.contains("sample");
+    let wants_combo = target_lower.contains("combo")
+        || target_lower.contains("creatine")
+        || target_lower.contains("shaker");
 
     let mut best: Option<(i32, SearchCandidate)> = None;
     for cand in candidates {
@@ -192,6 +270,19 @@ pub fn pick_best_candidate(
             continue;
         }
         let cand_text = format!("{} {}", cand.title, cand.extra_match_text);
+        let cand_lower = cand_text.to_ascii_lowercase();
+        let cand_tokens_list: Vec<&str> = cand_lower
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|t| !t.is_empty())
+            .collect();
+        if !wants_sachet
+            && cand_tokens_list
+                .iter()
+                .any(|t| matches!(*t, "sachet" | "sachets" | "sample" | "samples"))
+        {
+            continue;
+        }
+
         let cand_tokens = meaningful_tokens(&cand_text);
         let overlap = target_tokens.intersection(&cand_tokens).count() as i32;
 
@@ -205,23 +296,39 @@ pub fn pick_best_candidate(
         }
 
         let mut score = overlap * 20;
+        if !wants_combo
+            && (cand_lower.contains("combo")
+                || cand_lower.contains("with micronised creatine")
+                || cand_lower.contains("with creatine")
+                || cand_lower.contains("shaker"))
+        {
+            score -= 35;
+        }
+
         let cand_units = extract_units(&cand_text);
-        if !target_units.is_empty() && !cand_units.is_empty() {
-            let compatible = target_units.iter().any(|tu| {
-                cand_units.iter().any(|cu| {
-                    if tu.kind != cu.kind {
-                        return false;
-                    }
-                    let hi = tu.value.max(cu.value) as f64;
-                    let lo = tu.value.min(cu.value) as f64;
-                    (hi - lo) / hi <= 0.20
-                })
-            });
-            if compatible {
-                score += 45;
+        if !target_units.is_empty() {
+            let needs_explicit_unit = target_units.iter().any(|tu| tu.value >= 500);
+            if cand_units.is_empty() {
+                if needs_explicit_unit {
+                    continue;
+                }
             } else {
-                // Reject clearly mismatched pack size (e.g. 907g vs 4kg tub).
-                continue;
+                let compatible = target_units.iter().any(|tu| {
+                    cand_units.iter().any(|cu| {
+                        if tu.kind != cu.kind {
+                            return false;
+                        }
+                        let hi = tu.value.max(cu.value) as f64;
+                        let lo = tu.value.min(cu.value) as f64;
+                        (hi - lo) / hi <= 0.25
+                    })
+                });
+                if compatible {
+                    score += 45;
+                } else {
+                    // Reject clearly mismatched pack size (e.g. 907g vs 4kg tub).
+                    continue;
+                }
             }
         }
 
