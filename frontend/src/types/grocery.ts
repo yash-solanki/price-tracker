@@ -52,3 +52,26 @@ export interface GroceryCompareBatchResponse {
   dmartInfo: DmartPincodeInfo;
   items: GroceryItemResult[];
 }
+
+export interface GrocerySuggestion {
+  id: string;
+  storeId: GroceryStoreId;
+  storeName: string;
+  title: string;
+  cleanQuery: string;
+  pricePaise: number;
+  packLabel: string | null;
+  baseQty: number | null;
+  baseUnit: BaseUnit | null;
+  unitPricePaise: number | null;
+  rateUnit: "100g" | "100ml" | "1pc" | null;
+  url: string;
+  imageUrl: string | null;
+}
+
+export interface GrocerySearchResponse {
+  query: string;
+  pincode: string;
+  dmartInfo: DmartPincodeInfo;
+  suggestions: GrocerySuggestion[];
+}
