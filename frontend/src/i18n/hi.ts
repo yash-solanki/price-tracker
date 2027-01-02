@@ -24,6 +24,19 @@ export const hi: Record<TranslationKeys, string> = {
   loadingTitle: "लाइव कीमत और 90 दिन का औसत जांचा जा रहा है...",
   loadingSubtitle: "स्टोर पेज से सटीक दाम और आने वाली सेल की जानकारी निकाली जा रही है।",
 
+  examplesTitle: "लाइव उदाहरण आज़माएं",
+  examplesSub: "नीचे किसी भी प्रोडक्ट पर क्लिक करें — तुरंत असली कीमत, छूट की सच्चाई और तुलना देखें।",
+  exampleAction: "लाइव कीमत देखें",
+  exampleProteinCat: "प्रोटीन",
+  exampleProteinTitle: "ON गोल्ड स्टैंडर्ड व्हे (4 Kg)",
+  exampleProteinMeta: "Amazon.in • अन्य स्टोर्स से तुलना",
+  examplePhoneCat: "स्मार्टफोन",
+  examplePhoneTitle: "सैमसंग गैलेक्सी S26 अल्ट्रा 5G",
+  examplePhoneMeta: "Croma • फ्लैगशिप फोन",
+  exampleMixerCat: "मिक्सर",
+  exampleMixerTitle: "फिलिप्स 750W 3-जार मिक्सर ग्राइंडर",
+  exampleMixerMeta: "Croma • होम और किचन",
+
   emptyHomeTitle: "सही दाम जांचने के लिए तैयार",
   emptyHomeSub:
     "ऊपर किसी भी प्रोडक्ट का लिंक पेस्ट करें — जानें कि छूट असली है या सेल से पहले दाम बढ़ाया गया था।",
@@ -137,5 +150,5 @@ export const hi: Record<TranslationKeys, string> = {
   changeEmailBtn: "दूसरा ईमेल बदलें",
   devOtpNotice: "डेव मोड (RESEND_API_KEY नहीं है): आपका OTP है {code}",
   closeBtn: "बंद करें",
-  footerText: "सहीदाम • $0 फ्री-टियर प्राइस ट्रैकर • गलत कीमत कभी नहीं दिखाई जाती।",
+  footerText: "सहीदाम • भारत का भरोसेमंद प्राइस ट्रैकर • असली कीमत, बिना नकली छूट।",
 };

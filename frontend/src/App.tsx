@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { BellRing, Link2, ShieldCheck } from "lucide-react";
 import { api, ApiClientError } from "./api/client";
 import { AuthModal } from "./components/AuthModal";
+import { ExampleProducts } from "./components/ExampleProducts";
 import { LinkInspector } from "./components/LinkInspector";
 import { Navbar, type ActiveTab } from "./components/Navbar";
 import { ProductView, ProductViewSkeleton } from "./components/ProductView";
@@ -35,6 +36,7 @@ export function App() {
   const [productDetail, setProductDetail] = useState<ProductDetailView | null>(
     null
   );
+  const [selectedExampleUrl, setSelectedExampleUrl] = useState<string>("");
 
   const [token, setToken] = useState<string | null>(() =>
     localStorage.getItem(TOKEN_KEY)
@@ -189,6 +191,7 @@ export function App() {
               sites={sites}
               loading={inspectLoading}
               error={inspectError}
+              externalUrl={selectedExampleUrl}
               onInspect={handleInspect}
               onClearError={() => setInspectError(null)}
             />
@@ -197,6 +200,14 @@ export function App() {
 
             {!inspectLoading && !productDetail && (
               <div className="space-y-5">
+                <ExampleProducts
+                  disabled={inspectLoading}
+                  onSelectExample={(url) => {
+                    setSelectedExampleUrl(url);
+                    void handleInspect(url);
+                  }}
+                />
+
                 {upcomingSales.length > 0 && (
                   <SaleHintBanner hints={upcomingSales} />
                 )}

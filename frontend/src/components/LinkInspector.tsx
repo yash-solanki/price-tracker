@@ -1,4 +1,4 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import {
   AlertTriangle,
   Loader2,
@@ -14,6 +14,7 @@ interface LinkInspectorProps {
   sites: SiteInfo[];
   loading: boolean;
   error: ApiErrorPayload | null;
+  externalUrl?: string;
   onInspect: (url: string) => Promise<void>;
   onClearError: () => void;
 }
@@ -22,11 +23,16 @@ export function LinkInspector({
   sites,
   loading,
   error,
+  externalUrl,
   onInspect,
   onClearError,
 }: LinkInspectorProps) {
   const { t } = useI18n();
   const [url, setUrl] = useState("");
+
+  useEffect(() => {
+    if (externalUrl) setUrl(externalUrl);
+  }, [externalUrl]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();

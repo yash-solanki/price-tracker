@@ -24,6 +24,19 @@ export const en = {
   loadingTitle: "Fetching verified live price...",
   loadingSubtitle: "Checking store page and calculating 90-day average & sale calendar.",
 
+  examplesTitle: "Try a live example",
+  examplesSub: "Click any product below to check its live price, discount verdict, and store comparison.",
+  exampleAction: "Check live price",
+  exampleProteinCat: "Protein",
+  exampleProteinTitle: "ON Gold Standard Whey (4 Kg)",
+  exampleProteinMeta: "Amazon.in • Multi-store compare",
+  examplePhoneCat: "Phone",
+  examplePhoneTitle: "Samsung Galaxy S26 Ultra 5G",
+  examplePhoneMeta: "Croma • Flagship smartphone",
+  exampleMixerCat: "Mixer",
+  exampleMixerTitle: "Philips 750W 3-Jar Mixer Grinder",
+  exampleMixerMeta: "Croma • Home & kitchen",
+
   emptyHomeTitle: "Ready to verify your next purchase",
   emptyHomeSub:
     "Paste any link above to inspect the live price, see whether a discount is real or inflated, and set a target alert.",
@@ -137,7 +150,7 @@ export const en = {
   changeEmailBtn: "Use a different email",
   devOtpNotice: "Dev mode (no RESEND_API_KEY): your OTP is {code}",
   closeBtn: "Close",
-  footerText: "SahiDaam • Independent $0 free-tier price tracker • Never shows guessed prices.",
+  footerText: "SahiDaam • India's honest price tracker • Verified prices, zero fake discounts.",
 } as const;
 
 export type TranslationKeys = keyof typeof en;
