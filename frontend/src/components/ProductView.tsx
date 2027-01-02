@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Bell, CheckCircle2, ExternalLink, Layers, Package } from "lucide-react";
-import { api, formatInr } from "../api/client";
+import { api, formatInr, mergeStoreOffers } from "../api/client";
 import { useI18n } from "../i18n";
 import type {
   CrossStoreOffer,
@@ -106,13 +106,15 @@ export function ProductView({
     let cancelled = false;
     setCompareLoading(true);
     setCompareOffers([]);
-    api
-      .compareProduct(product.id)
-      .then((res) => {
-        if (!cancelled) setCompareOffers(res);
-      })
-      .catch(() => {
-        if (!cancelled) setCompareOffers([]);
+    Promise.all([
+      api.compareProduct(product.id).catch(() => [] as CrossStoreOffer[]),
+      api.compareAcrossEdge(product.title, product.site).catch(() => [] as CrossStoreOffer[]),
+    ])
+      .then(([backendOffers, edgeOffers]) => {
+        if (cancelled) return;
+        const allowedIds = new Set(backendOffers.map((o) => o.site_id));
+        const filteredEdge = edgeOffers.filter((o) => allowedIds.has(o.site_id));
+        setCompareOffers(mergeStoreOffers(backendOffers, filteredEdge));
       })
       .finally(() => {
         if (!cancelled) setCompareLoading(false);
@@ -120,7 +122,7 @@ export function ProductView({
     return () => {
       cancelled = true;
     };
-  }, [product.id]);
+  }, [product.id, product.title, product.site]);
 
   const parsedTargetPaise =
     mode === "exact_price"
@@ -424,6 +426,7 @@ export function ProductView({
             offers={compareOffers}
             loading={compareLoading}
             currentPricePaise={product.current_price_paise}
+            currentSiteName={product.site_name}
           />
         </div>
 

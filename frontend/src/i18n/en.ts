@@ -14,12 +14,12 @@ export const en = {
   themeToggleLight: "Light mode",
 
   heroBadge: "Free • India • Zero-Spam Alerts",
-  heroTitle: "Paste any product link. Catch fake sales & real price drops.",
+  heroTitle: "Search any product or paste a link. Find the real lowest price.",
   heroSubtitle:
-    "Track electronics, protein, bikes, mixers, clothes — any store link with product pricing. We also compare other stores, check prices twice a day, and alert without spam.",
-  urlPlaceholder: "Paste any store link (Amazon.in, Flipkart, HealthKart, Nutrabay, Croma, KTM, etc.)...",
-  inspectBtn: "Check Price",
-  inspectingBtn: "Checking live...",
+    "Type a product name (like ON whey protein, iPhone 15) or paste any store link. We compare prices across Amazon.in, Flipkart, HealthKart, Nutrabay & Croma automatically.",
+  urlPlaceholder: "Type product name (e.g. ON whey protein) or paste any store link...",
+  inspectBtn: "Compare Prices",
+  inspectingBtn: "Searching stores...",
   supportedSitesLabel: "Deep-integrated + any store:",
 
   loadingTitle: "Fetching verified live price...",
@@ -85,17 +85,19 @@ export const en = {
   verdictBaselineTitle: "Baseline Started — tracking from today",
   verdictBaselineSub: "We need 2+ checks to confirm Real vs Fake discount. Twice-daily checks are automatic.",
 
-  compareTitle: "Compare Across Other Stores",
-  compareSubtitle: "Live search across Indian stores for matching variants.",
-  compareLoading: "Checking prices across relevant stores...",
+  compareTitle: "Compare Across Stores",
+  compareSubtitle: "Live prices sorted from lowest to highest across Indian stores.",
+  compareLoading: "Checking prices across stores...",
+  compareBestBanner: "Lowest price: {price} on {site} — Save up to {savings}",
   compareCheapestBadge: "Cheapest",
   compareSaveBadge: "Save {amount}",
   compareHigherBadge: "+{amount} higher",
   compareSamePrice: "Same price",
-  compareBlockedHint: "Automated check blocked by store — search directly:",
-  compareNoMatchHint: "No exact variant match found automatically",
-  compareSearchDirectBtn: "Search on {site}",
-  compareOpenOfferBtn: "View Deal",
+  compareUnavailableHint: "Price not available",
+  compareOpenOfferBtn: "View Product",
+  nameSearchTitle: "Live Prices Across Stores for \"{query}\"",
+  nameSearchSubtitle: "Sorted by lowest price first. Unavailable or blocked stores show honestly.",
+  nameSearchNewHint: "Want price history & drop alerts? Paste any product URL above.",
 
   variantsTitle: "Available Variants",
   variantsCount: "{count} options",
@@ -197,7 +199,6 @@ export const en = {
   groceryAmazonFallbackLabel: "Amazon.in Fallback",
   groceryQuickCommerceTitle: "Check on 10-min apps:",
   groceryQuickCompareRow: "Quick apps:",
-  groceryEdgeInfo: "Verified via Indian edge ({colo})",
 } as const;
 
 export type TranslationKeys = keyof typeof en;

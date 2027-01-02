@@ -16,7 +16,15 @@ interface LinkInspectorProps {
   error: ApiErrorPayload | null;
   externalUrl?: string;
   onInspect: (url: string) => Promise<void>;
+  onSearchName: (query: string) => Promise<void>;
   onClearError: () => void;
+}
+
+export function looksLikeProductUrl(raw: string): boolean {
+  const s = raw.trim();
+  if (/^https?:\/\//i.test(s)) return true;
+  if (!/\s/.test(s) && /^[a-z0-9.-]+\.[a-z]{2,}(\/|$)/i.test(s)) return true;
+  return false;
 }
 
 export function LinkInspector({
@@ -25,6 +33,7 @@ export function LinkInspector({
   error,
   externalUrl,
   onInspect,
+  onSearchName,
   onClearError,
 }: LinkInspectorProps) {
   const { t } = useI18n();
@@ -36,8 +45,16 @@ export function LinkInspector({
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!url.trim() || loading) return;
-    await onInspect(url.trim());
+    const cleaned = url.trim();
+    if (!cleaned || loading) return;
+    if (looksLikeProductUrl(cleaned)) {
+      const normalized = /^https?:\/\//i.test(cleaned)
+        ? cleaned
+        : `https://${cleaned}`;
+      await onInspect(normalized);
+    } else {
+      await onSearchName(cleaned);
+    }
   };
 
   const renderError = (err: ApiErrorPayload) => {
@@ -156,7 +173,7 @@ export function LinkInspector({
             style={{ color: "var(--sd-text-muted)" }}
           />
           <input
-            type="url"
+            type="text"
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             placeholder={t("urlPlaceholder")}

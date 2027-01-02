@@ -66,7 +66,6 @@ export function GroceryCompareSection() {
   const [loading, setLoading] = useState(false);
   const [doneCount, setDoneCount] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [edgeColo, setEdgeColo] = useState<string | null>(null);
   const [dmartInfo, setDmartInfo] = useState<DmartPincodeInfo | null>(null);
   const [results, setResults] = useState<GroceryItemResult[]>([]);
 
@@ -104,7 +103,6 @@ export function GroceryCompareSection() {
     try {
       await compareGroceryBasket(cleanPin, items, (progress) => {
         setDoneCount(progress.doneCount);
-        setEdgeColo(progress.edgeColo);
         setDmartInfo(progress.dmartInfo);
         setResults(progress.items);
       });
@@ -539,18 +537,6 @@ export function GroceryCompareSection() {
                 {t("grocerySummaryTitle")}
               </h2>
             </div>
-            {edgeColo && (
-              <span
-                className="px-2.5 py-0.5 text-[11px] font-bold"
-                style={{
-                  backgroundColor: "var(--sd-surface-muted)",
-                  color: "var(--sd-text-muted)",
-                  borderRadius: "var(--sd-radius-pill)",
-                }}
-              >
-                {t("groceryEdgeInfo", { colo: edgeColo })}
-              </span>
-            )}
           </div>
 
           <div

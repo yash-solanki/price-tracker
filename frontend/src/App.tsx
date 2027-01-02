@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { BellRing, Link2, ShieldCheck } from "lucide-react";
-import { api, ApiClientError } from "./api/client";
+import { api, ApiClientError, mergeStoreOffers } from "./api/client";
 import { AuthModal } from "./components/AuthModal";
 import { ExampleProducts } from "./components/ExampleProducts";
 import { GroceryCompareSection } from "./components/GroceryCompareSection";
 import { LinkInspector } from "./components/LinkInspector";
+import { NameSearchResults } from "./components/NameSearchResults";
 import { Navbar, type ActiveTab } from "./components/Navbar";
 import { ProductView, ProductViewSkeleton } from "./components/ProductView";
 import { SaleCalendarSection } from "./components/SaleCalendarSection";
@@ -14,6 +15,7 @@ import { useI18n } from "./i18n";
 import type {
   ApiErrorPayload,
   AuthSession,
+  CrossStoreOffer,
   ProductDetailView,
   SaleEvent,
   SaleHint,
@@ -37,6 +39,10 @@ export function App() {
   const [productDetail, setProductDetail] = useState<ProductDetailView | null>(
     null
   );
+  const [nameSearchResult, setNameSearchResult] = useState<{
+    query: string;
+    offers: CrossStoreOffer[];
+  } | null>(null);
   const [selectedExampleUrl, setSelectedExampleUrl] = useState<string>("");
 
   const [token, setToken] = useState<string | null>(() =>
@@ -97,6 +103,7 @@ export function App() {
     setInspectLoading(true);
     setInspectError(null);
     setTrackSaved(false);
+    setNameSearchResult(null);
     try {
       const detail = await api.inspectProduct(url);
       setProductDetail(detail);
@@ -112,10 +119,52 @@ export function App() {
     }
   };
 
+  const handleSearchName = async (query: string) => {
+    setInspectLoading(true);
+    setInspectError(null);
+    setTrackSaved(false);
+    setProductDetail(null);
+    setNameSearchResult({ query, offers: [] });
+    try {
+      let backendOk = false;
+      const [backendRes, edgeOffers] = await Promise.all([
+        api
+          .searchByName(query)
+          .then((res) => {
+            backendOk = true;
+            return res;
+          })
+          .catch(() => ({ query, offers: [] as CrossStoreOffer[] })),
+        api.compareAcrossEdge(query).catch(() => [] as CrossStoreOffer[]),
+      ]);
+      const allowedIds = new Set(backendRes.offers.map((o) => o.site_id));
+      const merged = !backendOk
+        ? edgeOffers
+        : allowedIds.size > 0
+          ? mergeStoreOffers(
+              backendRes.offers,
+              edgeOffers.filter((o) => allowedIds.has(o.site_id))
+            )
+          : backendRes.offers;
+      setNameSearchResult({ query: backendRes.query, offers: merged });
+      setActiveTab("track");
+    } catch (err) {
+      setNameSearchResult(null);
+      if (err instanceof ApiClientError) {
+        setInspectError(err.payload);
+      } else {
+        setInspectError({ code: "internal_error", message: t("errGeneric") });
+      }
+    } finally {
+      setInspectLoading(false);
+    }
+  };
+
   const handleSelectProduct = async (productId: string) => {
     setInspectLoading(true);
     setInspectError(null);
     setTrackSaved(false);
+    setNameSearchResult(null);
     setActiveTab("track");
     try {
       const detail = await api.getProduct(productId);
@@ -194,12 +243,13 @@ export function App() {
               error={inspectError}
               externalUrl={selectedExampleUrl}
               onInspect={handleInspect}
+              onSearchName={handleSearchName}
               onClearError={() => setInspectError(null)}
             />
 
             {inspectLoading && <ProductViewSkeleton />}
 
-            {!inspectLoading && !productDetail && (
+            {!inspectLoading && !productDetail && !nameSearchResult && (
               <div className="space-y-5">
                 <ExampleProducts
                   disabled={inspectLoading}
@@ -283,6 +333,14 @@ export function App() {
                   </div>
                 </section>
               </div>
+            )}
+
+            {!inspectLoading && nameSearchResult && !productDetail && (
+              <NameSearchResults
+                query={nameSearchResult.query}
+                offers={nameSearchResult.offers}
+                loading={inspectLoading}
+              />
             )}
 
             {!inspectLoading && productDetail && (

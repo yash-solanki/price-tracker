@@ -52,6 +52,27 @@ async function request<T>(
   return data as T;
 }
 
+export function mergeStoreOffers(
+  a: CrossStoreOffer[],
+  b: CrossStoreOffer[]
+): CrossStoreOffer[] {
+  const bySite = new Map<string, CrossStoreOffer>();
+  for (const offer of [...a, ...b]) {
+    const existing = bySite.get(offer.site_id);
+    if (!existing || (existing.status !== "found" && offer.status === "found")) {
+      bySite.set(offer.site_id, offer);
+    }
+  }
+  return Array.from(bySite.values()).sort((x, y) => {
+    if (x.status === "found" && y.status === "found") {
+      return x.price_paise - y.price_paise;
+    }
+    if (x.status === "found") return -1;
+    if (y.status === "found") return 1;
+    return 0;
+  });
+}
+
 export const api = {
   getSites: () => request<SiteInfo[]>("/api/sites"),
   inspectProduct: (url: string) =>
@@ -59,6 +80,28 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ url }),
     }),
+  searchByName: (query: string) =>
+    request<{ query: string; offers: CrossStoreOffer[] }>("/api/products/search", {
+      method: "POST",
+      body: JSON.stringify({ query }),
+    }),
+  compareAcrossEdge: async (
+    query: string,
+    excludeSite?: string
+  ): Promise<CrossStoreOffer[]> => {
+    try {
+      const res = await fetch("/api/stores/compare", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query, excludeSite }),
+      });
+      if (!res.ok) return [];
+      const data = (await res.json()) as { offers?: CrossStoreOffer[] };
+      return Array.isArray(data.offers) ? data.offers : [];
+    } catch {
+      return [];
+    }
+  },
   getProduct: (id: string) => request<ProductDetailView>(`/api/products/${id}`),
   compareProduct: (id: string) =>
     request<CrossStoreOffer[]>(`/api/products/${id}/compare`),

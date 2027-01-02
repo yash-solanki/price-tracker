@@ -1,4 +1,4 @@
-import { ExternalLink, Search, Store } from "lucide-react";
+import { CheckCircle2, ExternalLink, Store } from "lucide-react";
 import { formatInr } from "../api/client";
 import { useI18n } from "../i18n";
 import type { CrossStoreOffer } from "../types/api";
@@ -8,12 +8,18 @@ interface CrossStoreOffersProps {
   offers: CrossStoreOffer[];
   loading: boolean;
   currentPricePaise: number | null;
+  currentSiteName?: string;
+  titleOverride?: string;
+  subtitleOverride?: string;
 }
 
 export function CrossStoreOffers({
   offers,
   loading,
   currentPricePaise,
+  currentSiteName,
+  titleOverride,
+  subtitleOverride,
 }: CrossStoreOffersProps) {
   const { t } = useI18n();
 
@@ -21,11 +27,38 @@ export function CrossStoreOffers({
     return null;
   }
 
-  const lowestFoundPaise = offers.reduce<number | null>((min, o) => {
-    if (o.status !== "found") return min;
-    if (min === null || o.price_paise < min) return o.price_paise;
-    return min;
-  }, null);
+  const foundOffers = offers
+    .filter(
+      (o): o is Extract<CrossStoreOffer, { status: "found" }> =>
+        o.status === "found"
+    )
+    .sort((a, b) => a.price_paise - b.price_paise);
+
+  const unavailableOffers = offers.filter((o) => o.status !== "found");
+  const sortedOffers: CrossStoreOffer[] = [...foundOffers, ...unavailableOffers];
+
+  // Compare cheapest offer across all found prices (and current store price if viewing a link).
+  const allPrices = foundOffers.map((o) => o.price_paise);
+  if (currentPricePaise !== null && currentPricePaise > 0) {
+    allPrices.push(currentPricePaise);
+  }
+  const minPricePaise = allPrices.length > 0 ? Math.min(...allPrices) : null;
+  const maxPricePaise = allPrices.length > 0 ? Math.max(...allPrices) : null;
+  const maxSavingsPaise =
+    minPricePaise !== null && maxPricePaise !== null && maxPricePaise > minPricePaise
+      ? maxPricePaise - minPricePaise
+      : 0;
+
+  const cheapestOffer = foundOffers[0] ?? null;
+  const bestWinner =
+    cheapestOffer &&
+    (currentPricePaise === null || cheapestOffer.price_paise <= currentPricePaise)
+      ? { siteName: cheapestOffer.site_name, pricePaise: cheapestOffer.price_paise }
+      : currentPricePaise !== null && currentSiteName
+        ? { siteName: currentSiteName, pricePaise: currentPricePaise }
+        : cheapestOffer
+          ? { siteName: cheapestOffer.site_name, pricePaise: cheapestOffer.price_paise }
+          : null;
 
   return (
     <div
@@ -43,13 +76,34 @@ export function CrossStoreOffers({
             className="text-sm font-extrabold"
             style={{ color: "var(--sd-text)" }}
           >
-            {t("compareTitle")}
+            {titleOverride || t("compareTitle")}
           </h3>
           <p className="text-xs" style={{ color: "var(--sd-text-muted)" }}>
-            {t("compareSubtitle")}
+            {subtitleOverride || t("compareSubtitle")}
           </p>
         </div>
       </div>
+
+      {!loading && bestWinner && maxSavingsPaise > 0 && (
+        <div
+          className="flex items-center gap-2 border px-3.5 py-2.5 text-xs font-extrabold"
+          style={{
+            backgroundColor: "var(--sd-success-bg)",
+            borderColor: "var(--sd-success-border)",
+            color: "var(--sd-success-text)",
+            borderRadius: "var(--sd-radius-md)",
+          }}
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>
+            {t("compareBestBanner", {
+              price: formatInr(bestWinner.pricePaise),
+              site: bestWinner.siteName,
+              savings: formatInr(maxSavingsPaise),
+            })}
+          </span>
+        </div>
+      )}
 
       {loading ? (
         <div className="space-y-2.5">
@@ -66,26 +120,27 @@ export function CrossStoreOffers({
         </div>
       ) : (
         <div className="space-y-2.5">
-          {offers.map((offer) => {
+          {sortedOffers.map((offer) => {
             if (offer.status === "found") {
               const isCheapest =
-                lowestFoundPaise !== null &&
-                offer.price_paise === lowestFoundPaise &&
-                (currentPricePaise === null ||
-                  offer.price_paise <= currentPricePaise);
-              const diff =
+                minPricePaise !== null && offer.price_paise === minPricePaise;
+              const savingsVsReference =
                 currentPricePaise !== null
                   ? currentPricePaise - offer.price_paise
-                  : null;
+                  : maxPricePaise !== null
+                    ? maxPricePaise - offer.price_paise
+                    : 0;
 
               return (
                 <div
                   key={offer.site_id}
                   className="flex flex-col justify-between gap-3 border p-3.5 sm:flex-row sm:items-center"
                   style={{
-                    backgroundColor: "var(--sd-surface)",
+                    backgroundColor: isCheapest
+                      ? "var(--sd-brand-soft)"
+                      : "var(--sd-surface)",
                     borderColor: isCheapest
-                      ? "var(--sd-success-border)"
+                      ? "var(--sd-brand)"
                       : "var(--sd-border)",
                     borderRadius: "var(--sd-radius-md)",
                   }}
@@ -95,7 +150,7 @@ export function CrossStoreOffers({
                       <span
                         className="px-2 py-0.5 text-[11px] font-bold"
                         style={{
-                          backgroundColor: "var(--sd-brand-soft)",
+                          backgroundColor: "var(--sd-surface)",
                           color: "var(--sd-brand-text)",
                           borderRadius: "var(--sd-radius-sm)",
                         }}
@@ -106,7 +161,7 @@ export function CrossStoreOffers({
                         <span
                           className="px-2 py-0.5 text-[11px] font-extrabold"
                           style={{
-                            backgroundColor: "var(--sd-success-solid)",
+                            backgroundColor: "var(--sd-brand)",
                             color: "var(--sd-text-inverse)",
                             borderRadius: "var(--sd-radius-pill)",
                           }}
@@ -114,24 +169,27 @@ export function CrossStoreOffers({
                           {t("compareCheapestBadge")}
                         </span>
                       )}
-                      {diff !== null && diff > 0 && (
+                      {savingsVsReference > 0 && (
                         <span
                           className="text-[11px] font-extrabold"
                           style={{ color: "var(--sd-success-text)" }}
                         >
-                          {t("compareSaveBadge", { amount: formatInr(diff) })}
-                        </span>
-                      )}
-                      {diff !== null && diff < 0 && (
-                        <span
-                          className="text-[11px] font-semibold"
-                          style={{ color: "var(--sd-text-muted)" }}
-                        >
-                          {t("compareHigherBadge", {
-                            amount: formatInr(-diff),
+                          {t("compareSaveBadge", {
+                            amount: formatInr(savingsVsReference),
                           })}
                         </span>
                       )}
+                      {currentPricePaise !== null &&
+                        offer.price_paise > currentPricePaise && (
+                          <span
+                            className="text-[11px] font-semibold"
+                            style={{ color: "var(--sd-text-muted)" }}
+                          >
+                            {t("compareHigherBadge", {
+                              amount: formatInr(offer.price_paise - currentPricePaise),
+                            })}
+                          </span>
+                        )}
                     </div>
                     <div
                       className="mt-1 line-clamp-1 text-xs font-semibold"
@@ -165,49 +223,29 @@ export function CrossStoreOffers({
             return (
               <div
                 key={offer.site_id}
-                className="flex flex-col justify-between gap-2.5 border p-3 sm:flex-row sm:items-center"
+                className="flex items-center justify-between gap-2.5 border p-3"
                 style={{
                   backgroundColor: "var(--sd-surface)",
                   borderColor: "var(--sd-border)",
                   borderRadius: "var(--sd-radius-md)",
                 }}
               >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="px-2 py-0.5 text-[11px] font-bold"
-                      style={{
-                        backgroundColor: "var(--sd-surface-muted)",
-                        color: "var(--sd-text-secondary)",
-                        borderRadius: "var(--sd-radius-sm)",
-                      }}
-                    >
-                      {offer.site_name}
-                    </span>
-                    <span
-                      className="text-xs"
-                      style={{ color: "var(--sd-text-muted)" }}
-                    >
-                      {offer.status === "blocked"
-                        ? t("compareBlockedHint")
-                        : t("compareNoMatchHint")}
-                    </span>
-                  </div>
-                </div>
-                <a
-                  href={offer.search_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="tap-target inline-flex shrink-0 items-center justify-center gap-1.5 border px-3 text-xs font-bold"
+                <span
+                  className="px-2 py-0.5 text-[11px] font-bold"
                   style={{
-                    borderColor: "var(--sd-border-strong)",
-                    color: "var(--sd-text)",
-                    borderRadius: "var(--sd-radius-md)",
+                    backgroundColor: "var(--sd-surface-muted)",
+                    color: "var(--sd-text-secondary)",
+                    borderRadius: "var(--sd-radius-sm)",
                   }}
                 >
-                  <Search className="h-3.5 w-3.5" />
-                  {t("compareSearchDirectBtn", { site: offer.site_name })}
-                </a>
+                  {offer.site_name}
+                </span>
+                <span
+                  className="text-xs font-semibold"
+                  style={{ color: "var(--sd-text-muted)" }}
+                >
+                  {t("compareUnavailableHint")}
+                </span>
               </div>
             );
           })}
