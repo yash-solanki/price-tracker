@@ -127,11 +127,18 @@ function unitsCompatible(a: ParsedQuantity | null, b: ParsedQuantity | null): bo
   return (hi - lo) / hi <= 0.25;
 }
 
+const BRAND_TOKENS = new Set([
+  "optimum", "muscleblaze", "myprotein", "isopure", "dymatize", "asitis", "nakpro",
+  "avvatar", "apple", "samsung", "sony", "oneplus", "philips", "bajaj", "prestige",
+  "nike", "adidas", "puma", "jbl", "bose", "sennheiser", "dell", "hp", "lenovo", "asus",
+]);
+
 function qualifyCandidates(query: string, candidates: Candidate[]): ScoredCandidate[] {
   const expanded = expandShorthand(query);
   const targetTokens = tokenize(expanded);
   const rawLen = targetTokens.size;
   if (rawLen === 0) return [];
+  const requiredBrands = Array.from(targetTokens).filter((t) => BRAND_TOKENS.has(t));
   const targetUnit = parseQuantityFromText(expanded);
 
   const queryLower = expanded.toLowerCase();
@@ -149,6 +156,9 @@ function qualifyCandidates(query: string, candidates: Candidate[]): ScoredCandid
       continue;
     }
     const cTokens = tokenize(combined);
+    if (!requiredBrands.every((b) => cTokens.has(b))) {
+      continue;
+    }
     let overlap = 0;
     for (const t of targetTokens) {
       if (cTokens.has(t)) overlap += 1;

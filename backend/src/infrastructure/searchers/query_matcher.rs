@@ -246,6 +246,12 @@ fn meaningful_tokens(text: &str) -> HashSet<String> {
         .collect()
 }
 
+const BRAND_TOKENS: &[&str] = &[
+    "optimum", "muscleblaze", "myprotein", "isopure", "dymatize", "asitis", "nakpro",
+    "avvatar", "apple", "samsung", "sony", "oneplus", "philips", "bajaj", "prestige",
+    "nike", "adidas", "puma", "jbl", "bose", "sennheiser", "dell", "hp", "lenovo", "asus",
+];
+
 /// Picks the highest-scoring compatible product match and rejects wrong pack sizes or unrelated items.
 pub fn pick_best_candidate(
     target_title: &str,
@@ -256,6 +262,11 @@ pub fn pick_best_candidate(
     if target_tokens.is_empty() {
         return None;
     }
+    let required_brands: Vec<String> = BRAND_TOKENS
+        .iter()
+        .filter(|b| target_tokens.contains(**b))
+        .map(|b| (*b).to_string())
+        .collect();
     let raw_token_count = target_tokens.len();
     let target_units = extract_units(&normalized_target);
     let target_lower = normalized_target.to_ascii_lowercase();
@@ -284,6 +295,9 @@ pub fn pick_best_candidate(
         }
 
         let cand_tokens = meaningful_tokens(&cand_text);
+        if !required_brands.iter().all(|b| cand_tokens.contains(b)) {
+            continue;
+        }
         let overlap = target_tokens.intersection(&cand_tokens).count() as i32;
 
         let min_required = match raw_token_count {
