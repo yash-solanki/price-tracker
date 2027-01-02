@@ -3,6 +3,7 @@ import type {
   GroceryBasketItem,
   GroceryCompareBatchResponse,
   GroceryItemResult,
+  GrocerySearchResponse,
 } from "../types/grocery";
 
 async function fetchBatch(
@@ -28,6 +29,36 @@ async function fetchBatch(
     throw new Error(msg);
   }
   return json as GroceryCompareBatchResponse;
+}
+
+/** Searches live grocery product matches for debounced add-item autocomplete. */
+export async function searchGrocerySuggestions(
+  query: string,
+  pincode: string,
+  dmartStoreId: string | null,
+  signal?: AbortSignal
+): Promise<GrocerySearchResponse> {
+  const params = new URLSearchParams({ q: query, pincode });
+  if (dmartStoreId) {
+    params.set("dmartStoreId", dmartStoreId);
+  }
+  const res = await fetch(`/api/grocery/search?${params.toString()}`, {
+    method: "GET",
+    signal,
+  });
+  const text = await res.text();
+  let json: unknown = {};
+  try {
+    json = JSON.parse(text);
+  } catch {
+    throw new Error(`Invalid grocery search response (${res.status})`);
+  }
+  if (!res.ok) {
+    const msg =
+      (json as { error?: string })?.error || `Search failed (${res.status})`;
+    throw new Error(msg);
+  }
+  return json as GrocerySearchResponse;
 }
 
 /** Compare 10-20 items in chunks of 5 so Cloudflare Edge stays well under its subrequest cap. */

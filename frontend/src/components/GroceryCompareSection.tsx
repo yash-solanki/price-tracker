@@ -1,17 +1,19 @@
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
   CheckCircle2,
   ExternalLink,
   Info,
+  Loader2,
   MapPin,
   Plus,
   RotateCcw,
+  Search,
   ShoppingBasket,
   Store,
   Trash2,
 } from "lucide-react";
 import { formatInr } from "../api/client";
-import { compareGroceryBasket } from "../api/grocery";
+import { compareGroceryBasket, searchGrocerySuggestions } from "../api/grocery";
 import { useI18n } from "../i18n";
 import type {
   DmartPincodeInfo,
@@ -19,6 +21,7 @@ import type {
   GroceryItemResult,
   GroceryStoreId,
   GroceryStoreOffer,
+  GrocerySuggestion,
 } from "../types/grocery";
 import {
   calculateStoreFees,
@@ -54,6 +57,40 @@ function formatTargetQty(val: number, unit: BaseUnit): string {
   return `${val} ${unit}`;
 }
 
+function SuggestionThumb({ src }: { src: string | null }) {
+  const [failed, setFailed] = useState(false);
+  if (!src || failed) {
+    return (
+      <div
+        className="flex h-9 w-9 shrink-0 items-center justify-center border"
+        style={{
+          backgroundColor: "var(--sd-surface-muted)",
+          borderColor: "var(--sd-border)",
+          borderRadius: "var(--sd-radius-sm)",
+          color: "var(--sd-text-muted)",
+        }}
+      >
+        <ShoppingBasket className="h-4 w-4" />
+      </div>
+    );
+  }
+  return (
+    <img
+      src={src}
+      alt=""
+      onError={() => setFailed(true)}
+      className="h-9 w-9 shrink-0 border object-contain p-0.5"
+      style={{
+        backgroundColor: "var(--sd-surface-muted)",
+        borderColor: "var(--sd-border)",
+        borderRadius: "var(--sd-radius-sm)",
+      }}
+    />
+  );
+}
+
+const SEARCH_DEBOUNCE_MS = 350;
+
 export function GroceryCompareSection() {
   const { t } = useI18n();
   const [pincode, setPincode] = useState("400001");
@@ -64,27 +101,118 @@ export function GroceryCompareSection() {
   const [newQty, setNewQty] = useState("500");
   const [newUnit, setNewUnit] = useState<BaseUnit>("g");
 
+  const [suggestions, setSuggestions] = useState<GrocerySuggestion[]>([]);
+  const [suggestLoading, setSuggestLoading] = useState(false);
+  const [suggestOpen, setSuggestOpen] = useState(false);
+  const [suggestQuery, setSuggestQuery] = useState("");
+  const searchBoxRef = useRef<HTMLDivElement | null>(null);
+
   const [loading, setLoading] = useState(false);
   const [doneCount, setDoneCount] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [dmartInfo, setDmartInfo] = useState<DmartPincodeInfo | null>(null);
+  const dmartCacheRef = useRef<{ pincode: string; storeId: string | null } | null>(null);
   const [results, setResults] = useState<GroceryItemResult[]>([]);
 
-  const handleAddItem = (e: FormEvent) => {
-    e.preventDefault();
-    const cleaned = newName.trim();
+  // Dismiss autocomplete when clicking outside the add-item search container.
+  useEffect(() => {
+    const handlePointerDown = (event: PointerEvent) => {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(event.target as Node)) {
+        setSuggestOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => document.removeEventListener("pointerdown", handlePointerDown);
+  }, []);
+
+  // Reset cached DMart store info whenever the delivery pincode changes.
+  useEffect(() => {
+    if (dmartCacheRef.current && dmartCacheRef.current.pincode !== pincode.trim()) {
+      dmartCacheRef.current = null;
+      setDmartInfo(null);
+    }
+  }, [pincode]);
+
+  // Debounce live store product search while the user types into the add-item input.
+  useEffect(() => {
+    const trimmed = newName.trim();
+    const cleanPin = pincode.trim();
+    if (trimmed.length < 2 || !/^\d{6}$/.test(cleanPin)) {
+      setSuggestions([]);
+      setSuggestLoading(false);
+      setSuggestOpen(false);
+      setSuggestQuery("");
+      return;
+    }
+
+    const controller = new AbortController();
+    setSuggestOpen(true);
+    setSuggestLoading(true);
+
+    const timer = window.setTimeout(async () => {
+      try {
+        const cachedStoreId =
+          dmartCacheRef.current?.pincode === cleanPin ? dmartCacheRef.current.storeId : null;
+        const data = await searchGrocerySuggestions(
+          trimmed,
+          cleanPin,
+          cachedStoreId,
+          controller.signal
+        );
+        if (controller.signal.aborted) return;
+        setSuggestions(data.suggestions);
+        setSuggestQuery(trimmed);
+        if (data.dmartInfo) {
+          dmartCacheRef.current = { pincode: cleanPin, storeId: data.dmartInfo.storeId };
+          setDmartInfo(data.dmartInfo);
+        }
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        if (!(err instanceof DOMException && err.name === "AbortError")) {
+          setSuggestions([]);
+          setSuggestQuery(trimmed);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setSuggestLoading(false);
+        }
+      }
+    }, SEARCH_DEBOUNCE_MS);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [newName, pincode]);
+
+  const appendBasketItem = (query: string, qtyValue: number, qtyUnit: BaseUnit) => {
+    const cleaned = query.trim();
     if (!cleaned || items.length >= 20) return;
-    const qtyNum = Math.max(1, Math.round(Number(newQty) || 1));
+    const safeQty = Math.max(1, Math.round(qtyValue || 1));
     setItems((prev) => [
       ...prev,
       {
         id: `${Date.now()}-${prev.length + 1}`,
         query: cleaned,
-        targetQtyValue: qtyNum,
-        targetQtyUnit: newUnit,
+        targetQtyValue: safeQty,
+        targetQtyUnit: qtyUnit,
       },
     ]);
     setNewName("");
+    setSuggestions([]);
+    setSuggestOpen(false);
+    setSuggestQuery("");
+  };
+
+  const handleAddItem = (e: FormEvent) => {
+    e.preventDefault();
+    appendBasketItem(newName, Number(newQty) || 1, newUnit);
+  };
+
+  const handleSelectSuggestion = (suggestion: GrocerySuggestion) => {
+    const nextQty = suggestion.baseQty ?? (Number(newQty) || 1);
+    const nextUnit = suggestion.baseUnit ?? newUnit;
+    appendBasketItem(suggestion.cleanQuery || suggestion.title, nextQty, nextUnit);
   };
 
   const handleRemoveItem = (id: string) => {
@@ -384,64 +512,245 @@ export function GroceryCompareSection() {
           </button>
         </div>
 
-        {/* Add Custom Item Form */}
-        <form onSubmit={handleAddItem} className="grid grid-cols-12 gap-2">
-          <input
-            type="text"
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            placeholder={t("groceryItemPlaceholder")}
-            className="tap-target col-span-12 border px-3 text-sm outline-none sm:col-span-6"
-            style={{
-              backgroundColor: "var(--sd-surface-muted)",
-              borderColor: "var(--sd-border-strong)",
-              color: "var(--sd-text)",
-              borderRadius: "var(--sd-radius-md)",
-            }}
-          />
-          <input
-            type="number"
-            min={1}
-            value={newQty}
-            onChange={(e) => setNewQty(e.target.value)}
-            placeholder={t("groceryQtyPlaceholder")}
-            className="tap-target col-span-4 border px-3 text-sm outline-none sm:col-span-2"
-            style={{
-              backgroundColor: "var(--sd-surface-muted)",
-              borderColor: "var(--sd-border-strong)",
-              color: "var(--sd-text)",
-              borderRadius: "var(--sd-radius-md)",
-            }}
-          />
-          <select
-            value={newUnit}
-            onChange={(e) => setNewUnit(e.target.value as BaseUnit)}
-            className="tap-target col-span-4 border px-2 text-sm font-semibold outline-none sm:col-span-2"
-            style={{
-              backgroundColor: "var(--sd-surface-muted)",
-              borderColor: "var(--sd-border-strong)",
-              color: "var(--sd-text)",
-              borderRadius: "var(--sd-radius-md)",
-            }}
-          >
-            <option value="g">g</option>
-            <option value="ml">ml</option>
-            <option value="pcs">pcs</option>
-          </select>
-          <button
-            type="submit"
-            disabled={items.length >= 20 || !newName.trim()}
-            className="tap-target col-span-4 inline-flex items-center justify-center gap-1 text-xs font-extrabold transition disabled:opacity-50 sm:col-span-2"
-            style={{
-              backgroundColor: "var(--sd-accent)",
-              color: "var(--sd-text-inverse)",
-              borderRadius: "var(--sd-radius-md)",
-            }}
-          >
-            <Plus className="h-4 w-4" />
-            {t("groceryAddBtn")}
-          </button>
-        </form>
+        {/* Add Custom Item Form with Debounced Live Search */}
+        <div ref={searchBoxRef} className="relative">
+          <form onSubmit={handleAddItem} className="grid grid-cols-12 gap-2">
+            <div className="relative col-span-12 sm:col-span-6">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2"
+                style={{ color: "var(--sd-text-muted)" }}
+              />
+              <input
+                type="text"
+                value={newName}
+                onFocus={() => {
+                  if (newName.trim().length >= 2) setSuggestOpen(true);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") setSuggestOpen(false);
+                }}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder={t("groceryItemPlaceholder")}
+                aria-label={t("groceryItemPlaceholder")}
+                className="tap-target w-full border pr-9 pl-9 text-sm outline-none"
+                style={{
+                  backgroundColor: "var(--sd-surface-muted)",
+                  borderColor: "var(--sd-border-strong)",
+                  color: "var(--sd-text)",
+                  borderRadius: "var(--sd-radius-md)",
+                }}
+              />
+              {suggestLoading && (
+                <Loader2
+                  className="absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 animate-spin"
+                  style={{ color: "var(--sd-brand)" }}
+                />
+              )}
+            </div>
+            <input
+              type="number"
+              min={1}
+              value={newQty}
+              onChange={(e) => setNewQty(e.target.value)}
+              placeholder={t("groceryQtyPlaceholder")}
+              className="tap-target col-span-4 border px-3 text-sm outline-none sm:col-span-2"
+              style={{
+                backgroundColor: "var(--sd-surface-muted)",
+                borderColor: "var(--sd-border-strong)",
+                color: "var(--sd-text)",
+                borderRadius: "var(--sd-radius-md)",
+              }}
+            />
+            <select
+              value={newUnit}
+              onChange={(e) => setNewUnit(e.target.value as BaseUnit)}
+              className="tap-target col-span-4 border px-2 text-sm font-semibold outline-none sm:col-span-2"
+              style={{
+                backgroundColor: "var(--sd-surface-muted)",
+                borderColor: "var(--sd-border-strong)",
+                color: "var(--sd-text)",
+                borderRadius: "var(--sd-radius-md)",
+              }}
+            >
+              <option value="g">g</option>
+              <option value="ml">ml</option>
+              <option value="pcs">pcs</option>
+            </select>
+            <button
+              type="submit"
+              disabled={items.length >= 20 || !newName.trim()}
+              className="tap-target col-span-4 inline-flex items-center justify-center gap-1 text-xs font-extrabold transition disabled:opacity-50 sm:col-span-2"
+              style={{
+                backgroundColor: "var(--sd-accent)",
+                color: "var(--sd-text-inverse)",
+                borderRadius: "var(--sd-radius-md)",
+              }}
+            >
+              <Plus className="h-4 w-4" />
+              {t("groceryAddBtn")}
+            </button>
+          </form>
+
+          {suggestOpen && newName.trim().length >= 2 && (
+            <div
+              className="mt-2 overflow-hidden border"
+              style={{
+                backgroundColor: "var(--sd-surface)",
+                borderColor: "var(--sd-border-strong)",
+                borderRadius: "var(--sd-radius-lg)",
+                boxShadow: "var(--sd-shadow-elevated)",
+              }}
+            >
+              {/* Always let the user add their typed search term directly alongside live matches */}
+              <button
+                type="button"
+                disabled={items.length >= 20}
+                onClick={() =>
+                  appendBasketItem(newName.trim(), Number(newQty) || 1, newUnit)
+                }
+                className="tap-target flex w-full items-center justify-between gap-3 border-b px-3.5 py-2.5 text-left transition disabled:opacity-50"
+                style={{
+                  backgroundColor: "var(--sd-brand-soft)",
+                  borderColor: "var(--sd-border)",
+                }}
+              >
+                <div className="min-w-0 flex-1">
+                  <div
+                    className="truncate text-xs font-extrabold sm:text-sm"
+                    style={{ color: "var(--sd-brand-text)" }}
+                  >
+                    {t("grocerySearchAddTerm", { term: newName.trim() })}
+                  </div>
+                  <div
+                    className="text-[11px] font-semibold"
+                    style={{ color: "var(--sd-text-secondary)" }}
+                  >
+                    {t("groceryTypedTermHint")} •{" "}
+                    {formatTargetQty(Math.max(1, Math.round(Number(newQty) || 1)), newUnit)}
+                  </div>
+                </div>
+                <span
+                  className="inline-flex shrink-0 items-center gap-1 px-2.5 py-1 text-xs font-extrabold"
+                  style={{
+                    backgroundColor: "var(--sd-brand)",
+                    color: "var(--sd-text-inverse)",
+                    borderRadius: "var(--sd-radius-md)",
+                  }}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  {t("groceryAddBtn")}
+                </span>
+              </button>
+
+              <div className="max-h-72 overflow-y-auto divide-y" style={{ borderColor: "var(--sd-border)" }}>
+                {suggestLoading ? (
+                  <div className="space-y-2 p-3">
+                    <div
+                      className="flex items-center gap-2 text-xs font-semibold"
+                      style={{ color: "var(--sd-text-secondary)" }}
+                    >
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" style={{ color: "var(--sd-brand)" }} />
+                      <span>{t("grocerySearchingSuggestions", { term: newName.trim() })}</span>
+                    </div>
+                    <div className="sd-skeleton h-11" style={{ borderRadius: "var(--sd-radius-md)" }} />
+                    <div className="sd-skeleton h-11" style={{ borderRadius: "var(--sd-radius-md)" }} />
+                  </div>
+                ) : suggestions.length > 0 ? (
+                  <>
+                    <div
+                      className="px-3.5 py-1.5 text-[11px] font-bold"
+                      style={{
+                        backgroundColor: "var(--sd-surface-muted)",
+                        color: "var(--sd-text-muted)",
+                      }}
+                    >
+                      {t("grocerySuggestionsHeading", { pin: pincode.trim() })}
+                    </div>
+                    {suggestions.map((suggestion) => (
+                      <button
+                        key={suggestion.id}
+                        type="button"
+                        disabled={items.length >= 20}
+                        onClick={() => handleSelectSuggestion(suggestion)}
+                        className="tap-target flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition hover:opacity-90 disabled:opacity-50"
+                        style={{ backgroundColor: "var(--sd-surface)" }}
+                      >
+                        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                          <SuggestionThumb src={suggestion.imageUrl} />
+                          <div className="min-w-0 flex-1">
+                            <div
+                              className="line-clamp-2 text-xs font-bold sm:text-sm"
+                              style={{ color: "var(--sd-text)" }}
+                            >
+                              {suggestion.title}
+                            </div>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                              <span
+                                className="px-1.5 py-0.5 font-bold"
+                                style={{
+                                  backgroundColor: "var(--sd-surface-muted)",
+                                  color: "var(--sd-text-secondary)",
+                                  borderRadius: "var(--sd-radius-sm)",
+                                }}
+                              >
+                                {suggestion.storeName}
+                              </span>
+                              {suggestion.packLabel && (
+                                <span
+                                  className="font-semibold"
+                                  style={{ color: "var(--sd-brand-text)" }}
+                                >
+                                  {suggestion.packLabel}
+                                </span>
+                              )}
+                              <span
+                                className="font-extrabold"
+                                style={{ color: "var(--sd-text)" }}
+                              >
+                                {formatInr(suggestion.pricePaise)}
+                              </span>
+                              {suggestion.unitPricePaise && suggestion.rateUnit && (
+                                <span style={{ color: "var(--sd-text-muted)" }}>
+                                  (
+                                  {t("groceryPerUnit", {
+                                    price: formatInr(suggestion.unitPricePaise).replace("₹", ""),
+                                    unit: suggestion.rateUnit,
+                                  })}
+                                  )
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                        <span
+                          className="inline-flex shrink-0 items-center gap-1 border px-2.5 py-1 text-xs font-bold"
+                          style={{
+                            backgroundColor: "var(--sd-surface-muted)",
+                            borderColor: "var(--sd-border-strong)",
+                            color: "var(--sd-text)",
+                            borderRadius: "var(--sd-radius-md)",
+                          }}
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          {t("groceryAddBtn")}
+                        </span>
+                      </button>
+                    ))}
+                  </>
+                ) : (
+                  <div
+                    className="p-3.5 text-xs"
+                    style={{ color: "var(--sd-text-muted)" }}
+                  >
+                    {t("groceryNoSuggestions", {
+                      term: suggestQuery || newName.trim(),
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
 
         {/* Basket Items Chips */}
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
