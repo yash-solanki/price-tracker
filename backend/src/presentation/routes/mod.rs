@@ -19,6 +19,7 @@ pub fn router() -> Router<AppState> {
         .route("/api/auth/me", get(auth::me))
         .route("/api/auth/logout", post(auth::logout))
         .route("/api/products/inspect", post(products::inspect_product))
+        .route("/api/products/search", post(products::search_products))
         .route("/api/products/{id}", get(products::get_product))
         .route("/api/products/{id}/compare", get(products::compare_product))
         .route("/api/tracks", get(tracking::list_tracks).post(tracking::create_track))

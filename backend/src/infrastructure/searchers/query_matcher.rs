@@ -149,15 +149,25 @@ fn meaningful_tokens(text: &str) -> HashSet<String> {
         .collect()
 }
 
+fn expand_alias_tokens(tokens: &mut HashSet<String>) {
+    // Expand common Indian nutrition shorthand so "ON whey" matches "Optimum Nutrition Whey".
+    if tokens.contains("on") {
+        tokens.insert("optimum".to_string());
+        tokens.insert("nutrition".to_string());
+    }
+}
+
 /// Picks the highest-scoring compatible product match and rejects wrong pack sizes or unrelated items.
 pub fn pick_best_candidate(
     target_title: &str,
     candidates: Vec<SearchCandidate>,
 ) -> Option<SearchCandidate> {
-    let target_tokens = meaningful_tokens(target_title);
+    let mut target_tokens = meaningful_tokens(target_title);
     if target_tokens.is_empty() {
         return None;
     }
+    let raw_token_count = target_tokens.len();
+    expand_alias_tokens(&mut target_tokens);
     let target_units = extract_units(target_title);
 
     let mut best: Option<(i32, SearchCandidate)> = None;
@@ -169,7 +179,11 @@ pub fn pick_best_candidate(
         let cand_tokens = meaningful_tokens(&cand_text);
         let overlap = target_tokens.intersection(&cand_tokens).count() as i32;
 
-        let min_required = if target_tokens.len() <= 3 { 2 } else { 3 };
+        let min_required = match raw_token_count {
+            1 => 1,
+            2 | 3 => 2,
+            _ => 3,
+        };
         if overlap < min_required {
             continue;
         }

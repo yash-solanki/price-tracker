@@ -22,6 +22,12 @@ pub struct ProductDetailView {
     pub sale_hints: Vec<SaleHint>,
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub struct NameSearchResult {
+    pub query: String,
+    pub offers: Vec<CrossStoreOffer>,
+}
+
 pub struct ProductService {
     parsers: Arc<dyn ParserRegistry>,
     products: Arc<dyn ProductRepository>,
@@ -148,6 +154,70 @@ impl ProductService {
             .await?
             .ok_or_else(|| DomainError::NotFound("Product not found".to_string()))?;
         self.build_detail_view(product).await
+    }
+
+    /// Searches across all matching stores directly by product name.
+    pub async fn search_by_name(&self, raw_query: &str) -> Result<NameSearchResult, DomainError> {
+        let query = raw_query.trim().to_string();
+        if query.len() < 2 || query.len() > 140 {
+            return Err(DomainError::InvalidUrl(
+                "Enter a product name (2-140 characters) or a valid product URL.".to_string(),
+            ));
+        }
+
+        let synthetic = Product {
+            id: Uuid::new_v4(),
+            site: "search".to_string(),
+            site_name: "Search".to_string(),
+            url: format!("https://sahidaam.local/search?q={query}"),
+            canonical_key: String::new(),
+            title: query.clone(),
+            quantity: None,
+            image_url: None,
+            current_price_paise: None,
+            currency: "INR".to_string(),
+            in_stock: true,
+            variants: Vec::new(),
+            last_checked_at: None,
+            last_error: None,
+            created_at: Utc::now(),
+        };
+
+        let retail_allowed = self
+            .searchers
+            .iter()
+            .any(|s| s.site_id() == "amazon_in" && s.is_relevant_for(&synthetic));
+
+        let mut set = JoinSet::new();
+        for searcher in &self.searchers {
+            // For general retail queries, search all 5 marketplaces; vehicles stay on auto stores.
+            let is_retail = matches!(
+                searcher.site_id(),
+                "amazon_in" | "flipkart" | "healthkart" | "nutrabay" | "croma"
+            );
+            let relevant = searcher.is_relevant_for(&synthetic) || (is_retail && retail_allowed);
+            if !relevant {
+                continue;
+            }
+            let s = searcher.clone();
+            let q = query.clone();
+            set.spawn(async move { s.search_best_match(&q).await });
+        }
+
+        let mut offers = Vec::new();
+        while let Some(res) = set.join_next().await {
+            if let Ok(offer) = res {
+                offers.push(offer);
+            }
+        }
+
+        offers.sort_by_key(|o| match &o.offer {
+            StoreOfferStatus::Found { price_paise, .. } => (0, *price_paise),
+            StoreOfferStatus::Blocked { .. } => (1, i64::MAX),
+            StoreOfferStatus::NoMatch { .. } => (2, i64::MAX),
+        });
+
+        Ok(NameSearchResult { query, offers })
     }
 
     /// Searches other stores concurrently for matching listings of the same product.

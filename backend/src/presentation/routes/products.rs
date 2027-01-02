@@ -3,7 +3,7 @@ use axum::Json;
 use serde::Deserialize;
 use uuid::Uuid;
 
-use crate::application::product_service::ProductDetailView;
+use crate::application::product_service::{NameSearchResult, ProductDetailView};
 use crate::domain::product::CrossStoreOffer;
 use crate::presentation::error::ApiError;
 use crate::presentation::state::AppState;
@@ -23,6 +23,23 @@ pub async fn inspect_product(
         .await
         .map_err(ApiError)?;
     Ok(Json(detail))
+}
+
+#[derive(Deserialize)]
+pub struct SearchBody {
+    pub query: String,
+}
+
+pub async fn search_products(
+    State(state): State<AppState>,
+    Json(body): Json<SearchBody>,
+) -> Result<Json<NameSearchResult>, ApiError> {
+    let result = state
+        .product_service
+        .search_by_name(&body.query)
+        .await
+        .map_err(ApiError)?;
+    Ok(Json(result))
 }
 
 pub async fn get_product(

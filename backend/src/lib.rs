@@ -855,4 +855,33 @@ mod tests {
         assert!(!whey_sites.contains(&"croma"));
         assert!(!whey_sites.contains(&"carwale"));
     }
+
+    #[test]
+    fn query_matcher_handles_short_name_queries_and_on_shorthand() {
+        use crate::infrastructure::searchers::query_matcher::{pick_best_candidate, SearchCandidate};
+
+        let picked = pick_best_candidate(
+            "ON whey protein",
+            vec![
+                SearchCandidate {
+                    title: "Protein Shaker Bottle 700ml".into(),
+                    price_paise: 29_900,
+                    url: "https://example.com/shaker".into(),
+                    image_url: None,
+                    in_stock: true,
+                    extra_match_text: String::new(),
+                },
+                SearchCandidate {
+                    title: "Optimum Nutrition Gold Standard 100% Whey Protein 907g".into(),
+                    price_paise: 319_900,
+                    url: "https://example.com/on-whey".into(),
+                    image_url: None,
+                    in_stock: true,
+                    extra_match_text: String::new(),
+                },
+            ],
+        )
+        .expect("should match ON shorthand to Optimum Nutrition Whey");
+        assert_eq!(picked.price_paise, 319_900);
+    }
 }
