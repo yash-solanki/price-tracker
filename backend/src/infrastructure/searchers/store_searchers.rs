@@ -8,11 +8,12 @@ use scraper::{Html, Selector};
 use serde_json::Value;
 
 use crate::domain::ports::StoreSearcher;
-use crate::domain::product::{CrossStoreOffer, StoreOfferStatus};
+use crate::domain::product::{CrossStoreOffer, ParseOutcome, Product, StoreOfferStatus};
 use crate::infrastructure::http_client::build_http_client;
 use crate::infrastructure::parsers::common::{
     extract_next_data, json_price_to_paise, parse_rupees_to_paise,
 };
+use crate::infrastructure::parsers::generic::GenericWebParser;
 use crate::infrastructure::searchers::query_matcher::{
     build_search_query, pick_best_candidate, SearchCandidate,
 };
@@ -32,7 +33,13 @@ pub fn default_store_searchers() -> Vec<Arc<dyn StoreSearcher>> {
         Arc::new(NutrabaySearcher {
             client: client.clone(),
         }),
-        Arc::new(CromaSearcher { client }),
+        Arc::new(CromaSearcher {
+            client: client.clone(),
+        }),
+        Arc::new(CarWaleSearcher {
+            client: client.clone(),
+        }),
+        Arc::new(CarDekhoSearcher { client }),
     ]
 }
 
@@ -90,6 +97,9 @@ impl StoreSearcher for NutrabaySearcher {
     }
     fn site_name(&self) -> &str {
         "Nutrabay"
+    }
+    fn is_relevant_for(&self, product: &Product) -> bool {
+        is_nutrition_product(product)
     }
 
     async fn search_best_match(&self, product_title: &str) -> CrossStoreOffer {
@@ -185,6 +195,9 @@ impl StoreSearcher for HealthKartSearcher {
     fn site_name(&self) -> &str {
         "HealthKart"
     }
+    fn is_relevant_for(&self, product: &Product) -> bool {
+        is_nutrition_product(product)
+    }
 
     async fn search_best_match(&self, product_title: &str) -> CrossStoreOffer {
         let q = build_search_query(product_title);
@@ -271,6 +284,9 @@ impl StoreSearcher for CromaSearcher {
     }
     fn site_name(&self) -> &str {
         "Croma"
+    }
+    fn is_relevant_for(&self, product: &Product) -> bool {
+        is_electronics_product(product)
     }
 
     async fn search_best_match(&self, product_title: &str) -> CrossStoreOffer {
@@ -369,6 +385,9 @@ impl StoreSearcher for AmazonSearcher {
     }
     fn site_name(&self) -> &str {
         "Amazon.in"
+    }
+    fn is_relevant_for(&self, product: &Product) -> bool {
+        !is_automotive_product(product)
     }
 
     async fn search_best_match(&self, product_title: &str) -> CrossStoreOffer {
@@ -469,6 +488,9 @@ impl StoreSearcher for FlipkartSearcher {
     fn site_name(&self) -> &str {
         "Flipkart"
     }
+    fn is_relevant_for(&self, product: &Product) -> bool {
+        !is_automotive_product(product)
+    }
 
     async fn search_best_match(&self, product_title: &str) -> CrossStoreOffer {
         let q = build_search_query(product_title);
@@ -566,4 +588,379 @@ fn extract_first_rupee(text: &str) -> Option<i64> {
         .take_while(|c| c.is_ascii_digit() || *c == ',')
         .collect();
     parse_rupees_to_paise(&num_str)
+}
+
+pub struct CarWaleSearcher {
+    client: Client,
+}
+
+#[async_trait]
+impl StoreSearcher for CarWaleSearcher {
+    fn site_id(&self) -> &str {
+        "carwale"
+    }
+    fn site_name(&self) -> &str {
+        "CarWale"
+    }
+    fn is_relevant_for(&self, product: &Product) -> bool {
+        is_car_product(product) && extract_car_brand_model(&product.title).is_some()
+    }
+
+    async fn search_best_match(&self, product_title: &str) -> CrossStoreOffer {
+        let Some((brand_slug, model_slug)) = extract_car_brand_model(product_title) else {
+            return CrossStoreOffer {
+                site_id: self.site_id().into(),
+                site_name: self.site_name().into(),
+                offer: StoreOfferStatus::NoMatch {
+                    search_url: "https://www.carwale.com/".into(),
+                },
+            };
+        };
+        let model_url = format!("https://www.carwale.com/{brand_slug}-cars/{model_slug}/");
+        let fallback_url = format!("https://www.carwale.com/{brand_slug}-cars/");
+        probe_car_model_page(
+            &self.client,
+            self.site_id(),
+            self.site_name(),
+            &model_url,
+            fallback_url,
+        )
+        .await
+    }
+}
+
+pub struct CarDekhoSearcher {
+    client: Client,
+}
+
+#[async_trait]
+impl StoreSearcher for CarDekhoSearcher {
+    fn site_id(&self) -> &str {
+        "cardekho"
+    }
+    fn site_name(&self) -> &str {
+        "CarDekho"
+    }
+    fn is_relevant_for(&self, product: &Product) -> bool {
+        is_car_product(product) && extract_car_brand_model(&product.title).is_some()
+    }
+
+    async fn search_best_match(&self, product_title: &str) -> CrossStoreOffer {
+        let Some((brand_slug, model_slug)) = extract_car_brand_model(product_title) else {
+            return CrossStoreOffer {
+                site_id: self.site_id().into(),
+                site_name: self.site_name().into(),
+                offer: StoreOfferStatus::NoMatch {
+                    search_url: "https://www.cardekho.com/".into(),
+                },
+            };
+        };
+        let model_url = format!("https://www.cardekho.com/{brand_slug}/{model_slug}");
+        let fallback_url = format!("https://www.cardekho.com/cars/{brand_slug}");
+        probe_car_model_page(
+            &self.client,
+            self.site_id(),
+            self.site_name(),
+            &model_url,
+            fallback_url,
+        )
+        .await
+    }
+}
+
+async fn probe_car_model_page(
+    client: &Client,
+    site_id: &str,
+    site_name: &str,
+    model_url: &str,
+    fallback_url: String,
+) -> CrossStoreOffer {
+    let Ok((status, html)) = get_search_html(client, model_url).await else {
+        return CrossStoreOffer {
+            site_id: site_id.into(),
+            site_name: site_name.into(),
+            offer: StoreOfferStatus::NoMatch {
+                search_url: fallback_url,
+            },
+        };
+    };
+    if status == 403 || status == 429 || status == 503 {
+        return CrossStoreOffer {
+            site_id: site_id.into(),
+            site_name: site_name.into(),
+            offer: StoreOfferStatus::Blocked {
+                reason: format!("HTTP {status}"),
+                search_url: model_url.to_string(),
+            },
+        };
+    }
+    let offer = match GenericWebParser::parse_html(status, &html) {
+        ParseOutcome::Found(snap) => StoreOfferStatus::Found {
+            title: snap.title,
+            price_paise: snap.price_paise,
+            url: model_url.to_string(),
+            image_url: snap.image_url,
+            in_stock: true,
+        },
+        _ => StoreOfferStatus::NoMatch {
+            search_url: fallback_url,
+        },
+    };
+    CrossStoreOffer {
+        site_id: site_id.into(),
+        site_name: site_name.into(),
+        offer,
+    }
+}
+
+fn tokenize_lower(text: &str) -> Vec<String> {
+    text.split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_ascii_lowercase())
+        .collect()
+}
+
+fn has_any_token(tokens: &[String], needles: &[&str]) -> bool {
+    tokens.iter().any(|t| needles.contains(&t.as_str()))
+}
+
+fn is_automotive_product(product: &Product) -> bool {
+    let url_lower = product.url.to_ascii_lowercase();
+    let site_lower = product.site_name.to_ascii_lowercase();
+    let auto_domains = [
+        "cardekho",
+        "carwale",
+        "bikewale",
+        "bikedekho",
+        "zigwheels",
+        "autocar",
+        "ktm.com",
+        "royalenfield",
+        "bajajauto",
+        "tvsmotor",
+        "heromotocorp",
+        "marutisuzuki",
+        "tatamotors",
+        "hyundai.co",
+        "mahindra",
+        "honda2wheelers",
+        "hondacars",
+        "yamaha-motor",
+        "olaelectric",
+        "atherenergy",
+        "cars24",
+        "spinny",
+    ];
+    if auto_domains
+        .iter()
+        .any(|d| url_lower.contains(d) || site_lower.contains(d))
+    {
+        return true;
+    }
+
+    let tokens = tokenize_lower(&format!("{} {}", product.title, product.url));
+    let accessory_words = [
+        "charger", "holder", "mount", "cover", "mat", "polish", "wax", "dashcam", "vacuum",
+        "inflator", "toy", "scale", "keychain", "freshener", "perfume", "case", "adapter",
+        "cable", "headlight", "bulb",
+    ];
+    if has_any_token(&tokens, &accessory_words) {
+        return false;
+    }
+
+    let strong_vehicle_words = [
+        "motorcycle",
+        "scooter",
+        "moped",
+        "sedan",
+        "hatchback",
+        "carmodels",
+    ];
+    if has_any_token(&tokens, &strong_vehicle_words)
+        || url_lower.contains("ex-showroom")
+        || product.title.to_ascii_lowercase().contains("ex-showroom")
+    {
+        return true;
+    }
+
+    let high_price = product.current_price_paise.unwrap_or(0) >= 2_500_000;
+    let model_words = [
+        "car", "cars", "suv", "bike", "duke", "nexon", "creta", "thar", "swift", "xuv", "bullet",
+        "pulsar", "apache", "activa",
+    ];
+    high_price && has_any_token(&tokens, &model_words)
+}
+
+fn is_car_product(product: &Product) -> bool {
+    if !is_automotive_product(product) {
+        return false;
+    }
+    let combined = format!(
+        "{} {} {}",
+        product.site_name, product.url, product.title
+    )
+    .to_ascii_lowercase();
+    let two_wheeler_markers = [
+        "bikewale",
+        "bikedekho",
+        "ktm",
+        "royalenfield",
+        "bajajauto",
+        "tvsmotor",
+        "heromotocorp",
+        "honda2wheelers",
+        "yamaha-motor",
+        "olaelectric",
+        "atherenergy",
+        "motorcycle",
+        "scooter",
+        "moped",
+    ];
+    if two_wheeler_markers.iter().any(|m| combined.contains(m)) {
+        return false;
+    }
+    let tokens = tokenize_lower(&combined);
+    !has_any_token(&tokens, &["bike", "duke", "bullet", "pulsar", "apache", "activa"])
+}
+
+fn is_nutrition_product(product: &Product) -> bool {
+    if matches!(product.site.as_str(), "healthkart" | "nutrabay") {
+        return true;
+    }
+    let lower = product.title.to_ascii_lowercase();
+    let phrases = [
+        "mass gainer",
+        "fish oil",
+        "peanut butter",
+        "optimum nutrition",
+        "protein bar",
+        "pre workout",
+        "pre-workout",
+    ];
+    if phrases.iter().any(|p| lower.contains(p)) {
+        return true;
+    }
+    let tokens = tokenize_lower(&format!("{} {}", product.title, product.url));
+    has_any_token(
+        &tokens,
+        &[
+            "whey",
+            "protein",
+            "creatine",
+            "bcaa",
+            "eaa",
+            "glutamine",
+            "preworkout",
+            "gainer",
+            "multivitamin",
+            "vitamin",
+            "omega",
+            "ashwagandha",
+            "shilajit",
+            "collagen",
+            "electrolyte",
+            "casein",
+            "isolate",
+            "nutrabay",
+            "healthkart",
+            "muscleblaze",
+            "myprotein",
+            "isopure",
+            "dymatize",
+            "proathlix",
+            "avvatar",
+            "asitis",
+            "supplement",
+            "biotin",
+            "magnesium",
+            "zinc",
+            "melatonin",
+            "carnitine",
+            "arginine",
+            "citrulline",
+        ],
+    )
+}
+
+fn is_electronics_product(product: &Product) -> bool {
+    if is_automotive_product(product) || is_nutrition_product(product) {
+        return false;
+    }
+    if product.site == "croma" {
+        return true;
+    }
+    let tokens = tokenize_lower(&format!("{} {}", product.title, product.url));
+    has_any_token(
+        &tokens,
+        &[
+            "phone", "smartphone", "iphone", "galaxy", "pixel", "oneplus", "redmi", "xiaomi",
+            "vivo", "oppo", "realme", "laptop", "macbook", "notebook", "headphone", "headphones",
+            "earbud", "earbuds", "airpods", "speaker", "speakers", "soundbar", "tv", "television",
+            "oled", "qled", "monitor", "tablet", "ipad", "watch", "smartwatch", "camera", "mixer",
+            "grinder", "blender", "juicer", "fryer", "microwave", "oven", "fridge", "refrigerator",
+            "washer", "ac", "cooler", "fan", "geyser", "vacuum", "trimmer", "shaver", "dryer",
+            "iron", "kettle", "toaster", "printer", "router", "ssd", "mouse", "keyboard", "ps5",
+            "playstation", "xbox", "nintendo", "sony", "lg", "samsung", "apple", "bosch",
+            "philips", "prestige", "bajaj", "sujata", "whirlpool", "daikin", "dyson", "jbl",
+            "bose", "sennheiser", "boat", "lenovo", "dell", "hp", "asus", "acer",
+        ],
+    )
+}
+
+fn extract_car_brand_model(title: &str) -> Option<(String, String)> {
+    // Strip site suffixes such as "Price in India - Specs, Mileage" before slugging brand + model.
+    let mut cleaned = title.trim();
+    for sep in [" price", " on road", " ex-showroom", " reviews", "|", " - "] {
+        if let Some(idx) = cleaned.to_ascii_lowercase().find(sep) {
+            cleaned = &cleaned[..idx];
+        }
+    }
+    let words: Vec<String> = cleaned
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(|w| w.to_ascii_lowercase())
+        .collect();
+    if words.len() < 2 {
+        return None;
+    }
+
+    let two_word_brands = [
+        ("maruti", "suzuki", "maruti-suzuki"),
+        ("mercedes", "benz", "mercedes-benz"),
+        ("land", "rover", "land-rover"),
+        ("aston", "martin", "aston-martin"),
+    ];
+    let single_brands = [
+        "tata", "hyundai", "mahindra", "kia", "honda", "toyota", "mg", "skoda", "volkswagen",
+        "renault", "nissan", "citroen", "jeep", "bmw", "audi", "byd", "volvo", "porsche", "force",
+    ];
+
+    let (brand_slug, rest) = if words.len() >= 3 {
+        if let Some((_, _, slug)) = two_word_brands
+            .iter()
+            .find(|(a, b, _)| words[0] == *a && words[1] == *b)
+        {
+            ((*slug).to_string(), &words[2..])
+        } else if single_brands.contains(&words[0].as_str()) {
+            (words[0].clone(), &words[1..])
+        } else {
+            return None;
+        }
+    } else if single_brands.contains(&words[0].as_str()) {
+        (words[0].clone(), &words[1..])
+    } else {
+        return None;
+    };
+
+    let model_slug = rest
+        .iter()
+        .take(3)
+        .cloned()
+        .collect::<Vec<_>>()
+        .join("-");
+    if model_slug.is_empty() {
+        None
+    } else {
+        Some((brand_slug, model_slug))
+    }
 }

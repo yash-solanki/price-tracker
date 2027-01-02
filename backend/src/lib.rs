@@ -186,6 +186,7 @@ async fn seed_dev_sample(store: &InMemoryStore) {
         current_price_paise: Some(2_249_000),
         currency: "INR".into(),
         in_stock: true,
+        variants: Vec::new(),
         last_checked_at: Some(now),
         last_error: None,
         created_at: now - chrono::Duration::days(90),
@@ -727,5 +728,131 @@ mod tests {
 
         let picked = pick_best_candidate(target, candidates).expect("should match 4 kg");
         assert_eq!(picked.price_paise, 1_249_900);
+    }
+
+    #[test]
+    fn generic_parser_extracts_product_group_variants() {
+        let html = r#"
+          <html><head>
+            <script type="application/ld+json">
+              {
+                "@type": ["Car", "ProductGroup"],
+                "name": "Tata Nexon",
+                "image": "https://cardekho.com/nexon.jpg",
+                "offers": {"@type": "AggregateOffer", "priceCurrency": "INR", "lowPrice": "744990"},
+                "hasVariant": [
+                  {"@type": "Car", "name": "Tata Nexon Smart", "url": "https://www.cardekho.com/overview/Tata_Nexon/Tata_Nexon_Smart.htm", "offers": {"@type": "Offer", "price": "744990"}},
+                  {"@type": "Car", "name": "Tata Nexon Fearless", "url": "https://www.cardekho.com/overview/Tata_Nexon/Tata_Nexon_Fearless.htm", "offers": {"@type": "Offer", "price": "1415000"}}
+                ]
+              }
+            </script>
+          </head><body></body></html>
+        "#;
+        match crate::infrastructure::parsers::generic::GenericWebParser::parse_html(200, html) {
+            ParseOutcome::Found(s) => {
+                assert_eq!(s.variants.len(), 2);
+                assert_eq!(s.variants[0].label, "Tata Nexon Smart");
+                assert_eq!(s.variants[0].price_paise, Some(74_499_000));
+                assert_eq!(s.variants[1].label, "Tata Nexon Fearless");
+            }
+            other => panic!("Expected Found, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn amazon_parser_extracts_dimension_variants() {
+        let html = r#"
+          <html><head><title>Optimum Nutrition Gold Standard</title></head><body>
+            <span id="productTitle">Optimum Nutrition Gold Standard Whey Protein</span>
+            <div id="corePriceDisplay_desktop_feature_div">
+              <span class="a-price"><span class="a-offscreen">₹6,319</span></span>
+            </div>
+            <script>
+              var state = {"currentAsin":"B0DL9T1PMQ","dimensionValuesDisplayData":{"B0DL9T1PMQ":["2.27 kg (5 lb)","Double Rich Chocolate"],"B000QSN7DG":["1.81 kg (4 lb)","Vanilla Ice Cream"]}};
+            </script>
+          </body></html>
+        "#;
+        match AmazonInParser::parse_html(200, html) {
+            ParseOutcome::Found(s) => {
+                assert_eq!(s.variants.len(), 2);
+                assert!(s.variants.iter().any(|v| v.is_selected && v.label.contains("Double Rich Chocolate")));
+                assert!(s.variants.iter().any(|v| !v.is_selected && v.label.contains("Vanilla Ice Cream")));
+            }
+            other => panic!("Expected Found, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn store_searcher_relevance_filters_vehicles_from_retail_stores() {
+        use crate::domain::product::Product;
+        use crate::infrastructure::searchers::store_searchers::default_store_searchers;
+
+        let searchers = default_store_searchers();
+        let make_product = |site: &str, site_name: &str, url: &str, title: &str, price: i64| Product {
+            id: Uuid::new_v4(),
+            site: site.into(),
+            site_name: site_name.into(),
+            url: url.into(),
+            canonical_key: "test".into(),
+            title: title.into(),
+            quantity: None,
+            image_url: None,
+            current_price_paise: Some(price),
+            currency: "INR".into(),
+            in_stock: true,
+            variants: Vec::new(),
+            last_checked_at: None,
+            last_error: None,
+            created_at: Utc::now(),
+        };
+
+        let nexon = make_product(
+            "generic_web",
+            "cardekho.com",
+            "https://www.cardekho.com/carmodels/Tata/Tata_Nexon",
+            "Tata Nexon",
+            74_499_000,
+        );
+        let nexon_sites: Vec<&str> = searchers
+            .iter()
+            .filter(|s| {
+                s.site_id() != nexon.site
+                    && !nexon.site_name.to_ascii_lowercase().contains(s.site_id())
+                    && s.is_relevant_for(&nexon)
+            })
+            .map(|s| s.site_id())
+            .collect();
+        assert_eq!(nexon_sites, vec!["carwale"]);
+
+        let ktm = make_product(
+            "generic_web",
+            "ktm.com",
+            "https://www.ktm.com/en-in/models/naked/ktm-390-duke-r",
+            "KTM 390 DUKE R",
+            34_867_400,
+        );
+        let ktm_sites: Vec<&str> = searchers
+            .iter()
+            .filter(|s| s.is_relevant_for(&ktm))
+            .map(|s| s.site_id())
+            .collect();
+        assert!(ktm_sites.is_empty(), "expected no retail stores for KTM bike, got {ktm_sites:?}");
+
+        let whey = make_product(
+            "amazon_in",
+            "Amazon.in",
+            "https://www.amazon.in/dp/B0DL9T1PMQ",
+            "Optimum Nutrition Gold Standard 100% Whey Protein",
+            631_900,
+        );
+        let whey_sites: Vec<&str> = searchers
+            .iter()
+            .filter(|s| s.site_id() != whey.site && s.is_relevant_for(&whey))
+            .map(|s| s.site_id())
+            .collect();
+        assert!(whey_sites.contains(&"healthkart"));
+        assert!(whey_sites.contains(&"nutrabay"));
+        assert!(!whey_sites.contains(&"croma"));
+        assert!(!whey_sites.contains(&"carwale"));
     }
 }

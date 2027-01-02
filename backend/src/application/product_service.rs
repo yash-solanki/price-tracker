@@ -61,6 +61,14 @@ impl ProductService {
                 let product_id = existing.as_ref().map(|p| p.id).unwrap_or_else(Uuid::new_v4);
                 let created_at = existing.as_ref().map(|p| p.created_at).unwrap_or(now);
 
+                let existing_qty = existing.as_ref().and_then(|p| p.quantity.clone());
+                let existing_variants = existing.map(|p| p.variants).unwrap_or_default();
+                let variants = if snapshot.variants.is_empty() {
+                    existing_variants
+                } else {
+                    snapshot.variants
+                };
+
                 let product = Product {
                     id: product_id,
                     site: site_info.id.clone(),
@@ -68,11 +76,12 @@ impl ProductService {
                     url: parsed_url.to_string(),
                     canonical_key,
                     title: snapshot.title,
-                    quantity: snapshot.quantity.or_else(|| existing.and_then(|p| p.quantity)),
+                    quantity: snapshot.quantity.or(existing_qty),
                     image_url: snapshot.image_url,
                     current_price_paise: Some(snapshot.price_paise),
                     currency: snapshot.currency,
                     in_stock: true,
+                    variants,
                     last_checked_at: Some(now),
                     last_error: None,
                     created_at,
@@ -151,7 +160,13 @@ impl ProductService {
 
         let mut set = JoinSet::new();
         for searcher in &self.searchers {
-            if searcher.site_id() == product.site {
+            if searcher.site_id() == product.site
+                || product
+                    .site_name
+                    .to_ascii_lowercase()
+                    .contains(searcher.site_id())
+                || !searcher.is_relevant_for(&product)
+            {
                 continue;
             }
             let s = searcher.clone();
