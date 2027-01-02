@@ -41,6 +41,6 @@ npm run dev
 Runs at `http://localhost:5173` (proxies `/api` to `http://localhost:8080`).
 
 ## Deployment
-- **Backend (Render)**: Connect repo with `render.yaml` (`plan: free`), set `DATABASE_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `FRONTEND_ORIGIN`.
-- **Frontend (Cloudflare Pages)**: Root directory `frontend`, build command `npm run build`, output directory `dist`, set `VITE_API_BASE_URL` to your Render API URL.
-- **Background Checker**: Built-in 12-hour loop (`CHECK_INTERVAL_SECONDS=43200`) + `POST /api/checker/run` with `x-cron-secret` header so external free cron pings also work if Render sleeps.
+- **Backend (Render)**: Connect repo with `render.yaml` (`plan: free`), set `DATABASE_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `FRONTEND_ORIGIN` (`https://sahidaam.yashss.com`).
+- **Frontend (Cloudflare Pages)**: Root directory `frontend`, build command `npm run build`, output directory `dist`, set `VITE_API_BASE_URL` to your Render API URL and attach custom domain `https://sahidaam.yashss.com`.
+- **Background Checker**: Built-in 12-hour loop (`CHECK_INTERVAL_SECONDS=43200`) + `POST /api/checker/run` with `x-cron-secret` header, triggered twice daily (`09:00 AM` & `09:00 PM` IST) by the `$0` Cloudflare Cron Worker (`cron-worker/`) and GitHub Actions (`.github/workflows/price-check-cron.yml`) so checks keep running even when Render Free tier sleeps.
