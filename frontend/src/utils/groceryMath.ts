@@ -79,6 +79,14 @@ function normalizeUnitToken(
       rateLabelUnit: "100g",
     };
   }
+  if (u === "lb" || u === "lbs" || u === "pound" || u === "pounds") {
+    return {
+      rawLabel,
+      baseValue: Math.round(value * 453.6),
+      baseUnit: "g",
+      rateLabelUnit: "100g",
+    };
+  }
   if (u === "l" || u === "ltr" || u === "ltrs" || u === "liter" || u === "litre" || u === "litres") {
     return {
       rawLabel,
@@ -129,7 +137,7 @@ export function parseQuantityFromText(text: string): ParsedQuantity | null {
   if (!clean) return null;
 
   const multi = clean.match(
-    /(\d+)\s*[x×*]\s*(\d+(?:\.\d+)?)\s*(kgs?|gms?|grams?|g|ltrs?|litres?|liters?|l|ml|pcs?|pieces?)\b/i
+    /(\d+)\s*[x×*]\s*(\d+(?:\.\d+)?)\s*(kgs?|gms?|grams?|g|lbs?|pounds?|ltrs?|litres?|liters?|l|ml|pcs?|pieces?)\b/i
   );
   if (multi) {
     const count = Number(multi[1]);
@@ -138,7 +146,7 @@ export function parseQuantityFromText(text: string): ParsedQuantity | null {
   }
 
   const single = clean.match(
-    /(\d+(?:\.\d+)?)\s*(kgs?|kilograms?|gms?|grams?|g|ltrs?|litres?|liters?|l|ml|dozens?|doz|pcs?|pieces?|packs?|units?)\b/i
+    /(\d+(?:\.\d+)?)\s*(kgs?|kilograms?|gms?|grams?|g|lbs?|pounds?|ltrs?|litres?|liters?|l|ml|dozens?|doz|pcs?|pieces?|packs?|units?)\b/i
   );
   if (single) {
     return normalizeUnitToken(Number(single[1]), single[2], single[0].trim());

@@ -111,10 +111,16 @@ function pickBest(query: string, candidates: Candidate[]): Candidate | null {
   if (rawLen === 0) return null;
   const targetUnit = parseQuantityFromText(expanded);
 
+  const queryLower = query.toLowerCase();
+  const wantsSachet = queryLower.includes("sachet") || queryLower.includes("sample");
+
   let best: { score: number; cand: Candidate } | null = null;
   for (const cand of candidates) {
     if (cand.pricePaise <= 0) continue;
     const combined = `${cand.title} ${cand.extraMatchText || ""}`;
+    if (!wantsSachet && /\bsachets?\b|\bsamples?\b/i.test(combined)) {
+      continue;
+    }
     const cTokens = tokenize(combined);
     let overlap = 0;
     for (const t of targetTokens) {
@@ -125,6 +131,10 @@ function pickBest(query: string, candidates: Candidate[]): Candidate | null {
 
     const cUnit = parseQuantityFromText(combined);
     if (targetUnit && cUnit && !unitsCompatible(targetUnit, cUnit)) {
+      continue;
+    }
+    // Reject large-pack mismatch when target weight is >= 1kg and candidate doesn't specify weight.
+    if (targetUnit && targetUnit.baseValue >= 1000 && !cUnit && !cand.extraMatchText) {
       continue;
     }
 
