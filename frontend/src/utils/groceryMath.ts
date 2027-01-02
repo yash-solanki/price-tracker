@@ -131,9 +131,9 @@ function normalizeUnitToken(
   return null;
 }
 
-/** Extract pack weight/volume/count (handles both "2 x 500 ml" and "1.5 kg"). */
+/** Extract pack weight/volume/count including dotless slugs like Nutrabay "227kg" -> 2.27 kg. */
 export function parseQuantityFromText(text: string): ParsedQuantity | null {
-  const clean = text.trim();
+  const clean = text.trim().replace(/[-_]/g, " ");
   if (!clean) return null;
 
   const multi = clean.match(
@@ -149,10 +149,70 @@ export function parseQuantityFromText(text: string): ParsedQuantity | null {
     /(\d+(?:\.\d+)?)\s*(kgs?|kilograms?|gms?|grams?|g|lbs?|pounds?|ltrs?|litres?|liters?|l|ml|dozens?|doz|pcs?|pieces?|packs?|units?)\b/i
   );
   if (single) {
-    return normalizeUnitToken(Number(single[1]), single[2], single[0].trim());
+    const rawNumStr = single[1];
+    const unitRaw = single[2].toLowerCase();
+    let val = Number(rawNumStr);
+    // Normalize dotless slug weights ("09 kg" -> 0.9, "17kg" -> 1.7, "227kg" -> 2.27).
+    if ((unitRaw === "kg" || unitRaw === "kgs") && !rawNumStr.includes(".")) {
+      if (rawNumStr.startsWith("0") && val > 0 && val < 10) {
+        val = val / 10;
+      } else if (val >= 100 && val <= 999) {
+        val = val / 100;
+      } else if (val >= 11 && val <= 49 && ![15, 20, 25, 30, 40].includes(val)) {
+        val = val / 10;
+      }
+    }
+    return normalizeUnitToken(val, unitRaw, single[0].trim());
   }
 
   return null;
+}
+
+export interface PerKgRateInfo {
+  quantityLabel: string;
+  unitValue: number;
+  unitKind: "g" | "ml";
+  ratePerUnitPaise: number;
+  rateUnitLabel: "kg" | "L";
+}
+
+/** Format user-facing pack size ("907 g", "2.27 kg", "1 L") and compute ₹/kg or ₹/L rate. */
+export function computePerKgOrLiterRate(
+  pricePaise: number,
+  qty: ParsedQuantity | null
+): PerKgRateInfo | null {
+  if (!qty || qty.baseValue <= 0 || pricePaise <= 0 || qty.baseUnit === "pcs") {
+    return null;
+  }
+  const v = qty.baseValue;
+  if (qty.baseUnit === "g") {
+    const lbl =
+      v >= 1000 && v % 1000 === 0
+        ? `${v / 1000} kg`
+        : v >= 1000
+          ? `${(v / 1000).toFixed(2).replace(/\.?0+$/, "")} kg`
+          : `${v} g`;
+    return {
+      quantityLabel: lbl,
+      unitValue: v,
+      unitKind: "g",
+      ratePerUnitPaise: Math.round((pricePaise * 1000) / v),
+      rateUnitLabel: "kg",
+    };
+  }
+  const lbl =
+    v >= 1000 && v % 1000 === 0
+      ? `${v / 1000} L`
+      : v >= 1000
+        ? `${(v / 1000).toFixed(2).replace(/\.?0+$/, "")} L`
+        : `${v} ml`;
+  return {
+    quantityLabel: lbl,
+    unitValue: v,
+    unitKind: "ml",
+    ratePerUnitPaise: Math.round((pricePaise * 1000) / v),
+    rateUnitLabel: "L",
+  };
 }
 
 /** Compute normalized unit rate: per 100g, per 100ml, or per 1pc in paise. */

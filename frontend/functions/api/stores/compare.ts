@@ -1,4 +1,8 @@
-import { parseQuantityFromText, type ParsedQuantity } from "../../../src/utils/groceryMath";
+import {
+  computePerKgOrLiterRate,
+  parseQuantityFromText,
+  type ParsedQuantity,
+} from "../../../src/utils/groceryMath";
 
 type OfferStatus =
   | {
@@ -10,6 +14,11 @@ type OfferStatus =
       url: string;
       image_url: string | null;
       in_stock: boolean;
+      quantity_label?: string;
+      unit_value?: number;
+      unit_kind?: "g" | "ml";
+      rate_per_unit_paise?: number;
+      rate_unit_label?: "kg" | "L";
     }
   | {
       site_id: string;
@@ -32,6 +41,20 @@ interface Candidate {
   imageUrl: string | null;
   inStock: boolean;
   extraMatchText?: string;
+}
+
+interface StoreSearchPool {
+  siteId: string;
+  siteName: string;
+  searchUrl: string;
+  blockedReason?: string;
+  candidates: Candidate[];
+}
+
+interface ScoredCandidate {
+  cand: Candidate;
+  score: number;
+  qty: ParsedQuantity | null;
 }
 
 const HEADERS: Record<string, string> = {
@@ -104,21 +127,25 @@ function unitsCompatible(a: ParsedQuantity | null, b: ParsedQuantity | null): bo
   return (hi - lo) / hi <= 0.25;
 }
 
-function pickBest(query: string, candidates: Candidate[]): Candidate | null {
+function qualifyCandidates(query: string, candidates: Candidate[]): ScoredCandidate[] {
   const expanded = expandShorthand(query);
   const targetTokens = tokenize(expanded);
   const rawLen = targetTokens.size;
-  if (rawLen === 0) return null;
+  if (rawLen === 0) return [];
   const targetUnit = parseQuantityFromText(expanded);
 
-  const queryLower = query.toLowerCase();
+  const queryLower = expanded.toLowerCase();
   const wantsSachet = queryLower.includes("sachet") || queryLower.includes("sample");
+  const wantsCombo =
+    queryLower.includes("combo") ||
+    queryLower.includes("creatine") ||
+    queryLower.includes("shaker");
 
-  let best: { score: number; cand: Candidate } | null = null;
+  const out: ScoredCandidate[] = [];
   for (const cand of candidates) {
     if (cand.pricePaise <= 0) continue;
     const combined = `${cand.title} ${cand.extraMatchText || ""}`;
-    if (!wantsSachet && /\bsachets?\b|\bsamples?\b/i.test(combined)) {
+    if (!wantsSachet && /\bsachets?\b|\bsamples?\b|\bshakers?\b/i.test(combined)) {
       continue;
     }
     const cTokens = tokenize(combined);
@@ -133,44 +160,123 @@ function pickBest(query: string, candidates: Candidate[]): Candidate | null {
     if (targetUnit && cUnit && !unitsCompatible(targetUnit, cUnit)) {
       continue;
     }
-    // Reject large-pack mismatch when target weight is >= 1kg and candidate doesn't specify weight.
-    if (targetUnit && targetUnit.baseValue >= 1000 && !cUnit && !cand.extraMatchText) {
+    if (targetUnit && targetUnit.baseValue >= 500 && !cUnit) {
       continue;
     }
 
     let score = overlap * 20;
+    const cLower = combined.toLowerCase();
+    if (
+      !wantsCombo &&
+      (cLower.includes("combo") ||
+        cLower.includes("with micronised creatine") ||
+        cLower.includes("with creatine") ||
+        cLower.includes("with bcaa"))
+    ) {
+      score -= 35;
+    }
     if (targetUnit && cUnit) score += 45;
     if (cand.inStock) score += 5;
 
-    if (
-      !best ||
-      score > best.score ||
-      (score === best.score && cand.pricePaise < best.cand.pricePaise)
-    ) {
-      best = { score, cand };
-    }
+    out.push({ cand, score, qty: cUnit });
   }
-  return best?.cand || null;
+  return out;
 }
 
-function wrap(
-  siteId: string,
-  siteName: string,
-  query: string,
-  searchUrl: string,
-  cands: Candidate[]
+/** Find a common pack size shared by >= 2 stores when user didn't type a weight. */
+function findCommonAnchorUnit(pools: Array<{ siteId: string; scored: ScoredCandidate[] }>): ParsedQuantity | null {
+  const candidates: Array<{ siteId: string; qty: ParsedQuantity }> = [];
+  for (const p of pools) {
+    for (const sc of p.scored) {
+      if (sc.qty && sc.qty.baseUnit !== "pcs" && sc.qty.baseValue >= 200) {
+        candidates.push({ siteId: p.siteId, qty: sc.qty });
+      }
+    }
+  }
+  if (candidates.length === 0) return null;
+
+  let bestBucket: { storeCount: number; standardScore: number; qty: ParsedQuantity } | null = null;
+  for (const anchor of candidates) {
+    const stores = new Set<string>();
+    for (const other of candidates) {
+      if (unitsCompatible(anchor.qty, other.qty)) {
+        stores.add(other.siteId);
+      }
+    }
+    if (stores.size < 2) continue;
+    // Prefer popular ~900g-2500g (2lb/1kg/5lb) packs when store coverage ties.
+    const standardScore =
+      anchor.qty.baseValue >= 800 && anchor.qty.baseValue <= 2500
+        ? 2
+        : anchor.qty.baseValue >= 400
+          ? 1
+          : 0;
+    if (
+      !bestBucket ||
+      stores.size > bestBucket.storeCount ||
+      (stores.size === bestBucket.storeCount && standardScore > bestBucket.standardScore)
+    ) {
+      bestBucket = { storeCount: stores.size, standardScore, qty: anchor.qty };
+    }
+  }
+  return bestBucket?.qty || null;
+}
+
+function finalizePoolOffer(
+  pool: StoreSearchPool,
+  scored: ScoredCandidate[],
+  anchorUnit: ParsedQuantity | null
 ): OfferStatus {
-  const picked = pickBest(query, cands);
-  if (!picked) return { site_id: siteId, site_name: siteName, status: "no_match", search_url: searchUrl };
+  if (pool.blockedReason) {
+    return {
+      site_id: pool.siteId,
+      site_name: pool.siteName,
+      status: "blocked",
+      reason: pool.blockedReason,
+      search_url: pool.searchUrl,
+    };
+  }
+
+  let eligible = scored;
+  if (anchorUnit) {
+    eligible = scored.filter((s) => s.qty !== null && unitsCompatible(anchorUnit, s.qty));
+  }
+
+  let best: ScoredCandidate | null = null;
+  for (const item of eligible) {
+    if (
+      !best ||
+      item.score > best.score ||
+      (item.score === best.score && item.cand.pricePaise < best.cand.pricePaise)
+    ) {
+      best = item;
+    }
+  }
+
+  if (!best) {
+    return {
+      site_id: pool.siteId,
+      site_name: pool.siteName,
+      status: "no_match",
+      search_url: pool.searchUrl,
+    };
+  }
+
+  const rate = computePerKgOrLiterRate(best.cand.pricePaise, best.qty);
   return {
-    site_id: siteId,
-    site_name: siteName,
+    site_id: pool.siteId,
+    site_name: pool.siteName,
     status: "found",
-    title: picked.title,
-    price_paise: picked.pricePaise,
-    url: picked.url,
-    image_url: picked.imageUrl,
-    in_stock: picked.inStock,
+    title: best.cand.title,
+    price_paise: best.cand.pricePaise,
+    url: best.cand.url,
+    image_url: best.cand.imageUrl,
+    in_stock: best.cand.inStock,
+    quantity_label: rate?.quantityLabel,
+    unit_value: rate?.unitValue,
+    unit_kind: rate?.unitKind,
+    rate_per_unit_paise: rate?.ratePerUnitPaise,
+    rate_unit_label: rate?.rateUnitLabel,
   };
 }
 
@@ -184,7 +290,7 @@ function extractNextData(html: string): Record<string, unknown> | null {
   }
 }
 
-async function searchAmazon(rawQuery: string): Promise<OfferStatus> {
+async function fetchAmazon(rawQuery: string): Promise<StoreSearchPool> {
   const q = buildQuery(rawQuery);
   const searchUrl = `https://www.amazon.in/s?k=${encodeURIComponent(q)}`;
   try {
@@ -192,10 +298,10 @@ async function searchAmazon(rawQuery: string): Promise<OfferStatus> {
     const html = await res.text();
     const lower = html.toLowerCase();
     if (res.status === 403 || res.status === 429 || res.status === 503 || lower.includes("validatecaptcha")) {
-      return { site_id: "amazon_in", site_name: "Amazon.in", status: "blocked", reason: `HTTP ${res.status}`, search_url: searchUrl };
+      return { siteId: "amazon_in", siteName: "Amazon.in", searchUrl, blockedReason: `HTTP ${res.status}`, candidates: [] };
     }
-    const cands: Candidate[] = [];
-    for (const chunk of html.split('data-asin="').slice(1, 10)) {
+    const candidates: Candidate[] = [];
+    for (const chunk of html.split('data-asin="').slice(1, 12)) {
       const asin = chunk.slice(0, 10);
       if (!/^[A-Z0-9]{10}$/.test(asin)) continue;
       const titleM = chunk.match(/<h2[^>]*>[\s\S]*?<span[^>]*>([^<]{4,180})<\/span>/i);
@@ -204,7 +310,7 @@ async function searchAmazon(rawQuery: string): Promise<OfferStatus> {
       const pricePaise = parsePricePaise(priceM[1]);
       if (!pricePaise) continue;
       const imgM = chunk.match(/class="[^"]*s-image[^"]*"[^>]+src="([^"]+)"/i);
-      cands.push({
+      candidates.push({
         title: titleM[1].trim(),
         pricePaise,
         url: `https://www.amazon.in/dp/${asin}`,
@@ -212,13 +318,13 @@ async function searchAmazon(rawQuery: string): Promise<OfferStatus> {
         inStock: true,
       });
     }
-    return wrap("amazon_in", "Amazon.in", rawQuery, searchUrl, cands);
+    return { siteId: "amazon_in", siteName: "Amazon.in", searchUrl, candidates };
   } catch {
-    return { site_id: "amazon_in", site_name: "Amazon.in", status: "no_match", search_url: searchUrl };
+    return { siteId: "amazon_in", siteName: "Amazon.in", searchUrl, candidates: [] };
   }
 }
 
-async function searchFlipkart(rawQuery: string): Promise<OfferStatus> {
+async function fetchFlipkart(rawQuery: string): Promise<StoreSearchPool> {
   const q = buildQuery(rawQuery);
   const searchUrl = `https://www.flipkart.com/search?q=${encodeURIComponent(q)}`;
   try {
@@ -226,10 +332,10 @@ async function searchFlipkart(rawQuery: string): Promise<OfferStatus> {
     const html = await res.text();
     const lower = html.toLowerCase();
     if (res.status === 403 || res.status === 429 || res.status === 503 || (html.includes("E002") && lower.includes("something went wrong"))) {
-      return { site_id: "flipkart", site_name: "Flipkart", status: "blocked", reason: `HTTP ${res.status}`, search_url: searchUrl };
+      return { siteId: "flipkart", siteName: "Flipkart", searchUrl, blockedReason: `HTTP ${res.status}`, candidates: [] };
     }
-    const cands: Candidate[] = [];
-    for (const chunk of html.split('data-id="').slice(1, 14)) {
+    const candidates: Candidate[] = [];
+    for (const chunk of html.split('data-id="').slice(1, 16)) {
       const linkM = chunk.match(/href="([^"]*\/p\/itm[^"]*)"/i);
       if (!linkM) continue;
       const titleM =
@@ -239,35 +345,37 @@ async function searchFlipkart(rawQuery: string): Promise<OfferStatus> {
       if (!titleM || !priceM) continue;
       const pricePaise = parsePricePaise(priceM[1]);
       if (!pricePaise) continue;
+      const cardText = chunk.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
       const cleanPath = linkM[1].split("?")[0];
-      cands.push({
+      candidates.push({
         title: titleM[1].trim(),
         pricePaise,
         url: cleanPath.startsWith("http") ? cleanPath : `https://www.flipkart.com${cleanPath}`,
         imageUrl: null,
         inStock: true,
+        extraMatchText: cardText,
       });
     }
-    return wrap("flipkart", "Flipkart", rawQuery, searchUrl, cands);
+    return { siteId: "flipkart", siteName: "Flipkart", searchUrl, candidates };
   } catch {
-    return { site_id: "flipkart", site_name: "Flipkart", status: "no_match", search_url: searchUrl };
+    return { siteId: "flipkart", siteName: "Flipkart", searchUrl, candidates: [] };
   }
 }
 
-async function searchHealthKart(rawQuery: string): Promise<OfferStatus> {
+async function fetchHealthKart(rawQuery: string): Promise<StoreSearchPool> {
   const q = buildQuery(rawQuery);
   const searchUrl = `https://www.healthkart.com/search?txtQ=${encodeURIComponent(q)}`;
   try {
     const res = await fetch(searchUrl, { headers: HEADERS, signal: AbortSignal.timeout(7000) });
     const html = await res.text();
     if (res.status === 403 || res.status === 429 || res.status === 503 || html.toLowerCase().includes("cf-challenge")) {
-      return { site_id: "healthkart", site_name: "HealthKart", status: "blocked", reason: `HTTP ${res.status}`, search_url: searchUrl };
+      return { siteId: "healthkart", siteName: "HealthKart", searchUrl, blockedReason: `HTTP ${res.status}`, candidates: [] };
     }
     const next = extractNextData(html) as {
       props?: { pageProps?: { catL2ResultsSSRData?: { _loadVariant?: Array<Array<Record<string, unknown>>> } } };
     } | null;
     const outer = next?.props?.pageProps?.catL2ResultsSSRData?._loadVariant || [];
-    const cands: Candidate[] = [];
+    const candidates: Candidate[] = [];
     for (const grp of outer) {
       if (!Array.isArray(grp)) continue;
       for (const item of grp) {
@@ -275,7 +383,7 @@ async function searchHealthKart(rawQuery: string): Promise<OfferStatus> {
         const pricePaise = parsePricePaise(item.offerPrice);
         const rel = typeof item.url === "string" ? item.url : "";
         if (!title || !pricePaise || !rel) continue;
-        cands.push({
+        candidates.push({
           title,
           pricePaise,
           url: rel.startsWith("http") ? rel : `https://www.healthkart.com${rel}`,
@@ -284,31 +392,31 @@ async function searchHealthKart(rawQuery: string): Promise<OfferStatus> {
         });
       }
     }
-    return wrap("healthkart", "HealthKart", rawQuery, searchUrl, cands);
+    return { siteId: "healthkart", siteName: "HealthKart", searchUrl, candidates };
   } catch {
-    return { site_id: "healthkart", site_name: "HealthKart", status: "no_match", search_url: searchUrl };
+    return { siteId: "healthkart", siteName: "HealthKart", searchUrl, candidates: [] };
   }
 }
 
-async function searchNutrabay(rawQuery: string): Promise<OfferStatus> {
+async function fetchNutrabay(rawQuery: string): Promise<StoreSearchPool> {
   const q = buildQuery(rawQuery);
   const searchUrl = `https://nutrabay.com/search/?q=${encodeURIComponent(q)}`;
   try {
     const res = await fetch(searchUrl, { headers: HEADERS, signal: AbortSignal.timeout(7000) });
     const html = await res.text();
     if (res.status === 403 || res.status === 429 || res.status === 503) {
-      return { site_id: "nutrabay", site_name: "Nutrabay", status: "blocked", reason: `HTTP ${res.status}`, search_url: searchUrl };
+      return { siteId: "nutrabay", siteName: "Nutrabay", searchUrl, blockedReason: `HTTP ${res.status}`, candidates: [] };
     }
     const next = extractNextData(html) as {
       props?: { pageProps?: { initialState?: { searchPage?: { ProductSearchListing?: { data?: { results?: Array<Record<string, unknown>> } } } } } };
     } | null;
     const results = next?.props?.pageProps?.initialState?.searchPage?.ProductSearchListing?.data?.results || [];
-    const cands: Candidate[] = [];
+    const candidates: Candidate[] = [];
     for (const item of results) {
       const title = typeof item.name === "string" ? item.name.trim() : "";
       const pricePaise = parsePricePaise(item.discounted_price ?? item.price);
       if (!title || !pricePaise || !item.slug || !item.pid || !item.vid) continue;
-      cands.push({
+      candidates.push({
         title,
         pricePaise,
         url: `https://nutrabay.com/product/${item.slug}/?pId=${item.pid}&vId=${item.vid}`,
@@ -317,13 +425,13 @@ async function searchNutrabay(rawQuery: string): Promise<OfferStatus> {
         extraMatchText: typeof item.variant_slug === "string" ? item.variant_slug : "",
       });
     }
-    return wrap("nutrabay", "Nutrabay", rawQuery, searchUrl, cands);
+    return { siteId: "nutrabay", siteName: "Nutrabay", searchUrl, candidates };
   } catch {
-    return { site_id: "nutrabay", site_name: "Nutrabay", status: "no_match", search_url: searchUrl };
+    return { siteId: "nutrabay", siteName: "Nutrabay", searchUrl, candidates: [] };
   }
 }
 
-async function searchCroma(rawQuery: string): Promise<OfferStatus> {
+async function fetchCroma(rawQuery: string): Promise<StoreSearchPool> {
   const q = buildQuery(rawQuery);
   const searchUrl = `https://www.croma.com/searchB?q=${encodeURIComponent(q)}`;
   const apiUrl = `https://api.croma.com/searchservices/v1/search?currentPage=0&query=${encodeURIComponent(q)}%3Arelevance&fields=FULL&channel=WEB&channelCode=400049`;
@@ -333,15 +441,15 @@ async function searchCroma(rawQuery: string): Promise<OfferStatus> {
       signal: AbortSignal.timeout(7000),
     });
     if (res.status === 403 || res.status === 429 || res.status === 503) {
-      return { site_id: "croma", site_name: "Croma", status: "blocked", reason: `HTTP ${res.status}`, search_url: searchUrl };
+      return { siteId: "croma", siteName: "Croma", searchUrl, blockedReason: `HTTP ${res.status}`, candidates: [] };
     }
     const body = (await res.json()) as { products?: Array<{ name?: string; url?: string; plpImage?: string; price?: { value?: number } }> };
-    const cands: Candidate[] = [];
+    const candidates: Candidate[] = [];
     for (const p of body.products || []) {
       const title = p.name?.trim() || "";
       const pricePaise = parsePricePaise(p.price?.value);
       if (!title || !pricePaise || !p.url) continue;
-      cands.push({
+      candidates.push({
         title,
         pricePaise,
         url: p.url.startsWith("http") ? p.url : `https://www.croma.com${p.url}`,
@@ -349,9 +457,9 @@ async function searchCroma(rawQuery: string): Promise<OfferStatus> {
         inStock: true,
       });
     }
-    return wrap("croma", "Croma", rawQuery, searchUrl, cands);
+    return { siteId: "croma", siteName: "Croma", searchUrl, candidates };
   } catch {
-    return { site_id: "croma", site_name: "Croma", status: "no_match", search_url: searchUrl };
+    return { siteId: "croma", siteName: "Croma", searchUrl, candidates: [] };
   }
 }
 
@@ -382,14 +490,28 @@ export async function onRequestPost(context: { request: Request }): Promise<Resp
     }
 
     const exclude = String(body.excludeSite || "").toLowerCase();
-    const tasks: Array<Promise<OfferStatus>> = [];
-    if (exclude !== "amazon_in") tasks.push(searchAmazon(query));
-    if (exclude !== "flipkart") tasks.push(searchFlipkart(query));
-    if (exclude !== "healthkart") tasks.push(searchHealthKart(query));
-    if (exclude !== "nutrabay") tasks.push(searchNutrabay(query));
-    if (exclude !== "croma") tasks.push(searchCroma(query));
+    const tasks: Array<Promise<StoreSearchPool>> = [];
+    if (exclude !== "amazon_in") tasks.push(fetchAmazon(query));
+    if (exclude !== "flipkart") tasks.push(fetchFlipkart(query));
+    if (exclude !== "healthkart") tasks.push(fetchHealthKart(query));
+    if (exclude !== "nutrabay") tasks.push(fetchNutrabay(query));
+    if (exclude !== "croma") tasks.push(fetchCroma(query));
 
-    const offers = await Promise.all(tasks);
+    const pools = await Promise.all(tasks);
+    const qualified = pools.map((pool) => ({
+      pool,
+      scored: qualifyCandidates(query, pool.candidates),
+    }));
+
+    const explicitTargetUnit = parseQuantityFromText(expandShorthand(query));
+    const anchorUnit =
+      explicitTargetUnit ||
+      findCommonAnchorUnit(qualified.map((q) => ({ siteId: q.pool.siteId, scored: q.scored })));
+
+    const offers = qualified.map(({ pool, scored }) =>
+      finalizePoolOffer(pool, scored, anchorUnit)
+    );
+
     offers.sort((a, b) => {
       if (a.status === "found" && b.status === "found") return a.price_paise - b.price_paise;
       if (a.status === "found") return -1;
