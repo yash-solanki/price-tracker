@@ -56,6 +56,38 @@ function formatTargetQty(val: number, unit: BaseUnit): string {
   return `${val} ${unit}`;
 }
 
+function SuggestionThumb({ src }: { src: string | null }) {
+  const [failed, setFailed] = useState(false);
+  if (!src || failed) {
+    return (
+      <div
+        className="flex h-9 w-9 shrink-0 items-center justify-center border"
+        style={{
+          backgroundColor: "var(--sd-surface-muted)",
+          borderColor: "var(--sd-border)",
+          borderRadius: "var(--sd-radius-sm)",
+          color: "var(--sd-text-muted)",
+        }}
+      >
+        <ShoppingBasket className="h-4 w-4" />
+      </div>
+    );
+  }
+  return (
+    <img
+      src={src}
+      alt=""
+      onError={() => setFailed(true)}
+      className="h-9 w-9 shrink-0 border object-contain p-0.5"
+      style={{
+        backgroundColor: "var(--sd-surface-muted)",
+        borderColor: "var(--sd-border)",
+        borderRadius: "var(--sd-radius-sm)",
+      }}
+    />
+  );
+}
+
 const SEARCH_DEBOUNCE_MS = 350;
 
 export function GroceryCompareSection() {
@@ -643,30 +675,7 @@ export function GroceryCompareSection() {
                         style={{ backgroundColor: "var(--sd-surface)" }}
                       >
                         <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                          {suggestion.imageUrl ? (
-                            <img
-                              src={suggestion.imageUrl}
-                              alt=""
-                              className="h-9 w-9 shrink-0 border object-contain p-0.5"
-                              style={{
-                                backgroundColor: "var(--sd-surface-muted)",
-                                borderColor: "var(--sd-border)",
-                                borderRadius: "var(--sd-radius-sm)",
-                              }}
-                            />
-                          ) : (
-                            <div
-                              className="flex h-9 w-9 shrink-0 items-center justify-center border"
-                              style={{
-                                backgroundColor: "var(--sd-surface-muted)",
-                                borderColor: "var(--sd-border)",
-                                borderRadius: "var(--sd-radius-sm)",
-                                color: "var(--sd-text-muted)",
-                              }}
-                            >
-                              <ShoppingBasket className="h-4 w-4" />
-                            </div>
-                          )}
+                          <SuggestionThumb src={suggestion.imageUrl} />
                           <div className="min-w-0 flex-1">
                             <div
                               className="line-clamp-2 text-xs font-bold sm:text-sm"
