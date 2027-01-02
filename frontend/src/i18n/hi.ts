@@ -208,6 +208,7 @@ export const hi: Record<TranslationKeys, string> = {
   footerTerms: "नियम और शर्तें",
   footerPrivacy: "गोपनीयता नीति",
   footerContact: "संपर्क करें",
+  amazonDisclosure: "As an Amazon Associate, SahiDaam earns from qualifying purchases.",
   trustBackHome: "सहीदाम होम पर लौटें",
 
   homeMetaTitle: "SahiDaam — असली दाम पहचानें और नकली सेल से बचें",

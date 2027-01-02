@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Bell, CheckCircle2, ExternalLink, Layers, Package } from "lucide-react";
 import { api, formatInr, mergeStoreOffers } from "../api/client";
+import { withAmazonAffiliateTag } from "../utils/affiliate";
 import { useI18n } from "../i18n";
 import type {
   CrossStoreOffer,
@@ -245,7 +246,7 @@ export function ProductView({
                 </div>
 
                 <a
-                  href={product.url}
+                  href={withAmazonAffiliateTag(product.url)}
                   target="_blank"
                   rel="noreferrer"
                   className="tap-target inline-flex items-center gap-1.5 border px-4 text-xs font-bold transition"
