@@ -555,11 +555,20 @@ impl StoreSearcher for FlipkartSearcher {
                 let Some(price_paise) = extract_first_rupee(&card_text) else {
                     continue;
                 };
-                let clean_href = href.split('?').next().unwrap_or(href);
-                let url = if clean_href.starts_with("http") {
-                    clean_href.to_string()
+                let clean_href_raw = href.replace("&amp;", "&");
+                let clean_path = clean_href_raw.split('?').next().unwrap_or(&clean_href_raw);
+                let pid_param = clean_href_raw
+                    .split('?')
+                    .nth(1)
+                    .and_then(|qs| qs.split('&').find(|kv| kv.starts_with("pid=")));
+                let full_path = match pid_param {
+                    Some(pid) => format!("{clean_path}?{pid}"),
+                    None => clean_path.to_string(),
+                };
+                let url = if full_path.starts_with("http") {
+                    full_path
                 } else {
-                    format!("https://www.flipkart.com{clean_href}")
+                    format!("https://www.flipkart.com{full_path}")
                 };
                 let image_url = img_sel
                     .as_ref()

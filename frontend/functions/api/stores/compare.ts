@@ -124,7 +124,7 @@ function unitsCompatible(a: ParsedQuantity | null, b: ParsedQuantity | null): bo
   if (a.baseUnit !== b.baseUnit) return false;
   const hi = Math.max(a.baseValue, b.baseValue);
   const lo = Math.min(a.baseValue, b.baseValue);
-  return (hi - lo) / hi <= 0.25;
+  return (hi - lo) / hi <= 0.10;
 }
 
 const BRAND_TOKENS = new Set([
@@ -252,18 +252,24 @@ function finalizePoolOffer(
     eligible = scored.filter((s) => s.qty !== null && unitsCompatible(anchorUnit, s.qty));
   }
 
-  let best: ScoredCandidate | null = null;
+  let best: { score: number; item: ScoredCandidate } | null = null;
   for (const item of eligible) {
+    const sizePenalty =
+      anchorUnit && item.qty
+        ? Math.round(Math.abs(anchorUnit.baseValue - item.qty.baseValue) / 50)
+        : 0;
+    const effectiveScore = item.score - sizePenalty;
     if (
       !best ||
-      item.score > best.score ||
-      (item.score === best.score && item.cand.pricePaise < best.cand.pricePaise)
+      effectiveScore > best.score ||
+      (effectiveScore === best.score && item.cand.pricePaise < best.item.cand.pricePaise)
     ) {
-      best = item;
+      best = { score: effectiveScore, item };
     }
   }
+  const picked = best?.item ?? null;
 
-  if (!best) {
+  if (!picked) {
     return {
       site_id: pool.siteId,
       site_name: pool.siteName,
@@ -272,16 +278,16 @@ function finalizePoolOffer(
     };
   }
 
-  const rate = computePerKgOrLiterRate(best.cand.pricePaise, best.qty);
+  const rate = computePerKgOrLiterRate(picked.cand.pricePaise, picked.qty);
   return {
     site_id: pool.siteId,
     site_name: pool.siteName,
     status: "found",
-    title: best.cand.title,
-    price_paise: best.cand.pricePaise,
-    url: best.cand.url,
-    image_url: best.cand.imageUrl,
-    in_stock: best.cand.inStock,
+    title: picked.cand.title,
+    price_paise: picked.cand.pricePaise,
+    url: picked.cand.url,
+    image_url: picked.cand.imageUrl,
+    in_stock: picked.cand.inStock,
     quantity_label: rate?.quantityLabel,
     unit_value: rate?.unitValue,
     unit_kind: rate?.unitKind,
@@ -356,11 +362,18 @@ async function fetchFlipkart(rawQuery: string): Promise<StoreSearchPool> {
       const pricePaise = parsePricePaise(priceM[1]);
       if (!pricePaise) continue;
       const cardText = chunk.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-      const cleanPath = linkM[1].split("?")[0];
+      // Preserve ?pid= because Flipkart loads the default tiny variant when pid is stripped.
+      const cleanHref = linkM[1].replace(/&amp;/g, "&");
+      const cleanPath = cleanHref.split("?")[0];
+      const pidMatch = cleanHref.match(/[?&]pid=([A-Z0-9]+)/i);
+      const pidSuffix = pidMatch ? `?pid=${pidMatch[1]}` : "";
+      const fullUrl = cleanPath.startsWith("http")
+        ? `${cleanPath}${pidSuffix}`
+        : `https://www.flipkart.com${cleanPath}${pidSuffix}`;
       candidates.push({
         title: titleM[1].trim(),
         pricePaise,
-        url: cleanPath.startsWith("http") ? cleanPath : `https://www.flipkart.com${cleanPath}`,
+        url: fullUrl,
         imageUrl: null,
         inStock: true,
         extraMatchText: cardText,

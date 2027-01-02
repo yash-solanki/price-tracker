@@ -310,7 +310,7 @@ export function CrossStoreOffers({
                           {t("compareBestRateBadge", { unit: rateUnitLabel })}
                         </span>
                       )}
-                      {savingsVsReference > 0 && (
+                      {savingsVsReference >= 100 && (
                         <span
                           className="text-[11px] font-extrabold"
                           style={{ color: "var(--sd-success-text)" }}

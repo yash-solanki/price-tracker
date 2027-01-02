@@ -334,7 +334,7 @@ pub fn pick_best_candidate(
                         }
                         let hi = tu.value.max(cu.value) as f64;
                         let lo = tu.value.min(cu.value) as f64;
-                        (hi - lo) / hi <= 0.25
+                        (hi - lo) / hi <= 0.12
                     })
                 });
                 if compatible {
