@@ -11,6 +11,7 @@ import { ProductView, ProductViewSkeleton } from "./components/ProductView";
 import { SaleCalendarSection } from "./components/SaleCalendarSection";
 import { SaleHintBanner } from "./components/SaleHintBanner";
 import { TrackedList } from "./components/TrackedList";
+import { TrustPages, type TrustPageId } from "./components/TrustPages";
 import { useI18n } from "./i18n";
 import type {
   ApiErrorPayload,
@@ -27,9 +28,28 @@ import type {
 const TOKEN_KEY = "sahidaam_token";
 const EMAIL_KEY = "sahidaam_email";
 
+const TRUST_PATHS: Record<TrustPageId, string> = {
+  about: "/about",
+  terms: "/terms",
+  privacy: "/privacy",
+  contact: "/contact",
+};
+
+function parseTrustPath(pathname: string): TrustPageId | null {
+  const clean = pathname.replace(/\/+$/, "") || "/";
+  if (clean === "/about") return "about";
+  if (clean === "/terms") return "terms";
+  if (clean === "/privacy") return "privacy";
+  if (clean === "/contact") return "contact";
+  return null;
+}
+
 export function App() {
   const { t } = useI18n();
   const [activeTab, setActiveTab] = useState<ActiveTab>("track");
+  const [trustPage, setTrustPage] = useState<TrustPageId | null>(() =>
+    parseTrustPath(window.location.pathname)
+  );
   const [sites, setSites] = useState<SiteInfo[]>([]);
   const [upcomingSales, setUpcomingSales] = useState<SaleHint[]>([]);
   const [allSales, setAllSales] = useState<SaleEvent[]>([]);
@@ -77,7 +97,66 @@ export function App() {
         .catch(() => {})
         .finally(() => setInspectLoading(false));
     }
+
+    const onPopState = () => {
+      setTrustPage(parseTrustPath(window.location.pathname));
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
   }, []);
+
+  useEffect(() => {
+    const titleKey =
+      trustPage === "about"
+        ? "aboutMetaTitle"
+        : trustPage === "terms"
+          ? "termsMetaTitle"
+          : trustPage === "privacy"
+            ? "privacyMetaTitle"
+            : trustPage === "contact"
+              ? "contactMetaTitle"
+              : "homeMetaTitle";
+    const descKey =
+      trustPage === "about"
+        ? "aboutMetaDesc"
+        : trustPage === "terms"
+          ? "termsMetaDesc"
+          : trustPage === "privacy"
+            ? "privacyMetaDesc"
+            : trustPage === "contact"
+              ? "contactMetaDesc"
+              : "homeMetaDesc";
+    document.title = t(titleKey);
+    const metaDesc = document.querySelector('meta[name="description"]');
+    if (metaDesc) {
+      metaDesc.setAttribute("content", t(descKey));
+    }
+  }, [trustPage, t]);
+
+  const navigateToTrustPage = (page: TrustPageId) => {
+    const targetPath = TRUST_PATHS[page];
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({ trustPage: page }, "", targetPath);
+    }
+    setTrustPage(page);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const navigateHomeFromTrust = () => {
+    if (window.location.pathname !== "/") {
+      window.history.pushState({}, "", "/");
+    }
+    setTrustPage(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleTabChange = (tab: ActiveTab) => {
+    if (trustPage !== null || window.location.pathname !== "/") {
+      window.history.pushState({}, "", "/");
+      setTrustPage(null);
+    }
+    setActiveTab(tab);
+  };
 
   useEffect(() => {
     if (!token) {
@@ -227,7 +306,7 @@ export function App() {
     <div className="flex min-h-screen flex-col">
       <Navbar
         activeTab={activeTab}
-        onTabChange={setActiveTab}
+        onTabChange={handleTabChange}
         userEmail={userEmail}
         trackCount={tracks.length}
         onOpenAuth={() => setAuthOpen(true)}
@@ -235,7 +314,11 @@ export function App() {
       />
 
       <main className="mx-auto w-full max-w-5xl flex-1 space-y-6 px-4 pt-6 pb-10 sm:pt-8 sm:pb-12">
-        {activeTab === "track" && (
+        {trustPage ? (
+          <TrustPages page={trustPage} onNavigateHome={navigateHomeFromTrust} />
+        ) : (
+          <>
+            {activeTab === "track" && (
           <>
             <LinkInspector
               sites={sites}
@@ -373,20 +456,56 @@ export function App() {
           />
         )}
 
-        {activeTab === "sales" && (
-          <SaleCalendarSection upcoming={upcomingSales} allSales={allSales} />
+            {activeTab === "sales" && (
+              <SaleCalendarSection upcoming={upcomingSales} allSales={allSales} />
+            )}
+          </>
         )}
       </main>
 
       <footer
-        className="border-t py-5 text-center text-xs font-medium"
+        className="border-t px-4 py-6 text-center text-xs font-medium"
         style={{
           backgroundColor: "var(--sd-surface)",
           borderColor: "var(--sd-border)",
           color: "var(--sd-text-muted)",
         }}
       >
-        {t("footerText")}
+        <div className="mx-auto flex max-w-5xl flex-col items-center gap-3">
+          <nav
+            aria-label="Footer"
+            className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1"
+          >
+            {(
+              [
+                { id: "about", label: t("footerAbout") },
+                { id: "terms", label: t("footerTerms") },
+                { id: "privacy", label: t("footerPrivacy") },
+                { id: "contact", label: t("footerContact") },
+              ] as Array<{ id: TrustPageId; label: string }>
+            ).map((item) => {
+              const active = trustPage === item.id;
+              return (
+                <a
+                  key={item.id}
+                  href={TRUST_PATHS[item.id]}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateToTrustPage(item.id);
+                  }}
+                  className="tap-target inline-flex items-center px-3 text-xs font-bold transition"
+                  style={{
+                    color: active ? "var(--sd-brand-text)" : "var(--sd-text-secondary)",
+                    textDecoration: active ? "underline" : "none",
+                  }}
+                >
+                  {item.label}
+                </a>
+              );
+            })}
+          </nav>
+          <div>{t("footerText")}</div>
+        </div>
       </footer>
 
       <AuthModal
