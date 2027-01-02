@@ -2,7 +2,7 @@ import { Languages, LogIn, LogOut, Moon, Sun, TrendingDown } from "lucide-react"
 import { useI18n } from "../i18n";
 import { useTheme } from "../styles/theme";
 
-export type ActiveTab = "track" | "watchlist" | "sales";
+export type ActiveTab = "track" | "grocery" | "watchlist" | "sales";
 
 interface NavbarProps {
   activeTab: ActiveTab;
@@ -71,13 +71,15 @@ export function Navbar({
             borderRadius: "var(--sd-radius-md)",
           }}
         >
-          {(["track", "watchlist", "sales"] as ActiveTab[]).map((tab) => {
+          {(["track", "grocery", "watchlist", "sales"] as ActiveTab[]).map((tab) => {
             const label =
               tab === "track"
                 ? t("navHome")
-                : tab === "watchlist"
-                  ? t("navMyTracks")
-                  : t("navSales");
+                : tab === "grocery"
+                  ? t("navGrocery")
+                  : tab === "watchlist"
+                    ? t("navMyTracks")
+                    : t("navSales");
             const active = activeTab === tab;
             return (
               <button
@@ -195,20 +197,22 @@ export function Navbar({
           borderColor: "var(--sd-border)",
         }}
       >
-        {(["track", "watchlist", "sales"] as ActiveTab[]).map((tab) => {
+        {(["track", "grocery", "watchlist", "sales"] as ActiveTab[]).map((tab) => {
           const label =
             tab === "track"
               ? t("navHome")
-              : tab === "watchlist"
-                ? t("navMyTracks")
-                : t("navSales");
+              : tab === "grocery"
+                ? t("navGrocery")
+                : tab === "watchlist"
+                  ? t("navMyTracks")
+                  : t("navSales");
           const active = activeTab === tab;
           return (
             <button
               key={tab}
               type="button"
               onClick={() => onTabChange(tab)}
-              className="tap-target flex flex-1 items-center justify-center gap-1.5 text-xs font-bold transition"
+              className="tap-target flex flex-1 items-center justify-center gap-1 px-1 text-[11px] font-bold transition"
               style={{
                 backgroundColor: active ? "var(--sd-brand)" : "transparent",
                 color: active

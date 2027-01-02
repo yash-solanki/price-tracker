@@ -3,6 +3,7 @@ import { BellRing, Link2, ShieldCheck } from "lucide-react";
 import { api, ApiClientError } from "./api/client";
 import { AuthModal } from "./components/AuthModal";
 import { ExampleProducts } from "./components/ExampleProducts";
+import { GroceryCompareSection } from "./components/GroceryCompareSection";
 import { LinkInspector } from "./components/LinkInspector";
 import { Navbar, type ActiveTab } from "./components/Navbar";
 import { ProductView, ProductViewSkeleton } from "./components/ProductView";
@@ -298,6 +299,8 @@ export function App() {
             )}
           </>
         )}
+
+        {activeTab === "grocery" && <GroceryCompareSection />}
 
         {activeTab === "watchlist" && (
           <TrackedList
