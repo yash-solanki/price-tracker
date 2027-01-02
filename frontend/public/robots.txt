@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://sahidaam-bd8.pages.dev/sitemap.xml
+Sitemap: https://sahidaam.yashss.com/sitemap.xml

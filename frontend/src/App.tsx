@@ -131,6 +131,11 @@ export function App() {
     if (metaDesc) {
       metaDesc.setAttribute("content", t(descKey));
     }
+    const canonicalLink = document.querySelector('link[rel="canonical"]');
+    if (canonicalLink) {
+      const path = trustPage ? TRUST_PATHS[trustPage] : "/";
+      canonicalLink.setAttribute("href", `https://sahidaam.yashss.com${path}`);
+    }
   }, [trustPage, t]);
 
   const navigateToTrustPage = (page: TrustPageId) => {
