@@ -15,11 +15,11 @@ export const en = {
   heroBadge: "Free • India • Zero-Spam Alerts",
   heroTitle: "Paste any product link. Catch fake sales & real price drops.",
   heroSubtitle:
-    "Track electronics, protein, mixers, clothes, car gear — anything online. We check prices twice a day and send one clean alert when it hits your target.",
-  urlPlaceholder: "Paste Amazon.in, Flipkart, HealthKart, Nutrabay, or Croma link...",
+    "Track electronics, protein, bikes, mixers, clothes — any store link with product pricing. We also compare other stores, check prices twice a day, and alert without spam.",
+  urlPlaceholder: "Paste any store link (Amazon.in, Flipkart, HealthKart, Nutrabay, Croma, KTM, etc.)...",
   inspectBtn: "Check Price",
   inspectingBtn: "Checking live...",
-  supportedSitesLabel: "Supported stores:",
+  supportedSitesLabel: "Deep-integrated + any store:",
 
   loadingTitle: "Fetching verified live price...",
   loadingSubtitle: "Checking store page and calculating 90-day average & sale calendar.",
@@ -70,6 +70,18 @@ export const en = {
   verdictFairSub: "Currently trading close to the 90-day average ({avg}). Set a drop target below.",
   verdictBaselineTitle: "Baseline Started — tracking from today",
   verdictBaselineSub: "We need 2+ checks to confirm Real vs Fake discount. Twice-daily checks are automatic.",
+
+  compareTitle: "Compare Across Other Stores",
+  compareSubtitle: "Live search across Indian stores for matching variants.",
+  compareLoading: "Checking prices on Nutrabay, HealthKart, Croma, Amazon.in & Flipkart...",
+  compareCheapestBadge: "Cheapest",
+  compareSaveBadge: "Save {amount}",
+  compareHigherBadge: "+{amount} higher",
+  compareSamePrice: "Same price",
+  compareBlockedHint: "Automated check blocked by store — search directly:",
+  compareNoMatchHint: "No exact variant match found automatically",
+  compareSearchDirectBtn: "Search on {site}",
+  compareOpenOfferBtn: "View Deal",
 
   targetCardTitle: "Set Price Drop Alert",
   targetModeExact: "Exact Target Price (₹)",

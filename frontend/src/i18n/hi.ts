@@ -15,11 +15,11 @@ export const hi: Record<TranslationKeys, string> = {
   heroBadge: "फ्री • भारत • बिना स्पैम अलर्ट",
   heroTitle: "कोई भी प्रोडक्ट लिंक पेस्ट करें। नकली सेल पहचानें, असली छूट पाएं।",
   heroSubtitle:
-    "मिक्सर, प्रोटीन, इलेक्ट्रॉनिक्स, कपड़े, कार सामान — ऑनलाइन बिकने वाला कुछ भी ट्रैक करें। दिन में 2 बार ऑटो-चेक और टारगेट पर एक बार ईमेल अलर्ट।",
-  urlPlaceholder: "Amazon.in, Flipkart, HealthKart, Nutrabay या Croma का लिंक पेस्ट करें...",
+    "मिक्सर, प्रोटीन, बाइक, इलेक्ट्रॉनिक्स, कपड़े — किसी भी ऑनलाइन स्टोर का लिंक ट्रैक करें। हम दूसरी साइट्स पर भी कीमत खोजते हैं और दिन में 2 बार ऑटो-चेक करते हैं।",
+  urlPlaceholder: "किसी भी स्टोर का लिंक पेस्ट करें (Amazon, Flipkart, HealthKart, Nutrabay, Croma, KTM आदि)...",
   inspectBtn: "कीमत देखें",
   inspectingBtn: "लाइव जांच जारी...",
-  supportedSitesLabel: "सपोर्टेड साइट्स:",
+  supportedSitesLabel: "प्रमुख + कोई भी स्टोर:",
 
   loadingTitle: "लाइव कीमत और 90 दिन का औसत जांचा जा रहा है...",
   loadingSubtitle: "स्टोर पेज से सटीक दाम और आने वाली सेल की जानकारी निकाली जा रही है।",
@@ -70,6 +70,18 @@ export const hi: Record<TranslationKeys, string> = {
   verdictFairSub: "मौजूदा दाम 90 दिन के औसत ({avg}) के करीब है। नीचे प्राइस ड्रॉप अलर्ट लगाएं।",
   verdictBaselineTitle: "निगरानी शुरू — आज से रिकॉर्ड बन रहा है",
   verdictBaselineSub: "Real vs Fake छूट जांचने के लिए 2+ रिकॉर्ड ज़रूरी हैं। दिन में 2 बार चेक अपने आप होगा।",
+
+  compareTitle: "अन्य स्टोर्स पर कीमत तुलना",
+  compareSubtitle: "मिलते-जुलते प्रोडक्ट के लिए भारतीय स्टोर्स पर लाइव खोज।",
+  compareLoading: "Nutrabay, HealthKart, Croma, Amazon.in और Flipkart पर कीमत देखी जा रही है...",
+  compareCheapestBadge: "सबसे सस्ता",
+  compareSaveBadge: "{amount} बचाएं",
+  compareHigherBadge: "{amount} महंगा",
+  compareSamePrice: "बराबर कीमत",
+  compareBlockedHint: "स्टोर ने ऑटो-चेक रोका — सीधे लिंक से जांचें:",
+  compareNoMatchHint: "सटीक वैरिएंट अपने आप नहीं मिला",
+  compareSearchDirectBtn: "{site} पर खोजें",
+  compareOpenOfferBtn: "ऑफर देखें",
 
   targetCardTitle: "प्राइस ड्रॉप अलर्ट सेट करें",
   targetModeExact: "तय टारगेट कीमत (₹)",

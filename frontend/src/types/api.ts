@@ -74,6 +74,31 @@ export interface ProductDetailView {
   sale_hints: SaleHint[];
 }
 
+export type CrossStoreOffer =
+  | {
+      site_id: string;
+      site_name: string;
+      status: "found";
+      title: string;
+      price_paise: number;
+      url: string;
+      image_url: string | null;
+      in_stock: boolean;
+    }
+  | {
+      site_id: string;
+      site_name: string;
+      status: "blocked";
+      reason: string;
+      search_url: string;
+    }
+  | {
+      site_id: string;
+      site_name: string;
+      status: "no_match";
+      search_url: string;
+    };
+
 export type TargetMode =
   | "exact_price"
   | "below_three_month_lowest"

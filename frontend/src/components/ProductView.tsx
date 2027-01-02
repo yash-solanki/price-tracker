@@ -1,8 +1,13 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { Bell, CheckCircle2, ExternalLink, Package } from "lucide-react";
-import { formatInr } from "../api/client";
+import { api, formatInr } from "../api/client";
 import { useI18n } from "../i18n";
-import type { ProductDetailView, TargetMode } from "../types/api";
+import type {
+  CrossStoreOffer,
+  ProductDetailView,
+  TargetMode,
+} from "../types/api";
+import { CrossStoreOffers } from "./CrossStoreOffers";
 import { DiscountVerdictBadge } from "./DiscountVerdictBadge";
 import { PriceHistoryChart } from "./PriceHistoryChart";
 import { PriceTag } from "./PriceTag";
@@ -91,6 +96,28 @@ export function ProductView({
 
   const [mode, setMode] = useState<TargetMode>("exact_price");
   const [targetRupees, setTargetRupees] = useState(String(suggestedRupees));
+  const [compareOffers, setCompareOffers] = useState<CrossStoreOffer[]>([]);
+  const [compareLoading, setCompareLoading] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setCompareLoading(true);
+    setCompareOffers([]);
+    api
+      .compareProduct(product.id)
+      .then((res) => {
+        if (!cancelled) setCompareOffers(res);
+      })
+      .catch(() => {
+        if (!cancelled) setCompareOffers([]);
+      })
+      .finally(() => {
+        if (!cancelled) setCompareLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [product.id]);
 
   const parsedTargetPaise =
     mode === "exact_price"
@@ -278,6 +305,12 @@ export function ProductView({
             </div>
             <PriceHistoryChart history={history} targetPaise={chartTargetLine} />
           </div>
+
+          <CrossStoreOffers
+            offers={compareOffers}
+            loading={compareLoading}
+            currentPricePaise={product.current_price_paise}
+          />
         </div>
 
         {/* Target Alert Configurator */}

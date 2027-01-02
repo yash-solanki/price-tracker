@@ -1,6 +1,7 @@
 import type {
   ApiErrorPayload,
   AuthSession,
+  CrossStoreOffer,
   ProductDetailView,
   SaleEvent,
   SaleHint,
@@ -59,6 +60,8 @@ export const api = {
       body: JSON.stringify({ url }),
     }),
   getProduct: (id: string) => request<ProductDetailView>(`/api/products/${id}`),
+  compareProduct: (id: string) =>
+    request<CrossStoreOffer[]>(`/api/products/${id}/compare`),
   getSalesCalendar: (site?: string) => {
     const q = site ? `?site=${encodeURIComponent(site)}` : "";
     return request<{ upcoming: SaleHint[]; all: SaleEvent[] }>(
