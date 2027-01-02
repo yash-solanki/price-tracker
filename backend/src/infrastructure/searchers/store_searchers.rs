@@ -401,8 +401,9 @@ impl StoreSearcher for AmazonSearcher {
 
     async fn search_best_match(&self, product_title: &str) -> CrossStoreOffer {
         let q = build_search_query(product_title);
-        let search_url = format!("https://www.amazon.in/s?k={}", encode_query(&q));
-        let Ok((status, html)) = get_search_html(&self.client, &search_url).await else {
+        let scrape_url = format!("https://www.amazon.in/s?k={}", encode_query(&q));
+        let search_url = crate::infrastructure::amazon_affiliate_url(&scrape_url);
+        let Ok((status, html)) = get_search_html(&self.client, &scrape_url).await else {
             return CrossStoreOffer {
                 site_id: self.site_id().into(),
                 site_name: self.site_name().into(),
@@ -468,7 +469,9 @@ impl StoreSearcher for AmazonSearcher {
             candidates.push(SearchCandidate {
                 title,
                 price_paise,
-                url: format!("https://www.amazon.in/dp/{asin}"),
+                url: crate::infrastructure::amazon_affiliate_url(&format!(
+                    "https://www.amazon.in/dp/{asin}"
+                )),
                 image_url,
                 in_stock: true,
                 extra_match_text: String::new(),
